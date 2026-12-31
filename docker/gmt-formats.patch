@@ -1,0 +1,999 @@
+--- a/src/blockmean.c
++++ b/src/blockmean.c
+@@ -143,3 +143,3 @@
+ 						default:
+-							GMT_Report (API, GMT_MSG_ERROR, "Unrecognized field argument %s in -A.!\n", arg[k]);
++							GMT_Report (API, GMT_MSG_ERROR, "Unrecognized field argument %c in -A.!\n", arg[k]);
+ 							n_errors++;
+--- a/src/blockmedian.c
++++ b/src/blockmedian.c
+@@ -132,3 +132,3 @@
+ 							else {
+-								GMT_Report (API, GMT_MSG_ERROR, "Unrecognized field argument %s in -A!\n", arg[k]);
++								GMT_Report (API, GMT_MSG_ERROR, "Unrecognized field argument %c in -A!\n", arg[k]);
+ 								n_errors++;
+@@ -140,3 +140,3 @@
+ 						default:
+-							GMT_Report (API, GMT_MSG_ERROR, "Unrecognized field argument %s in -A!\n", arg[k]);
++							GMT_Report (API, GMT_MSG_ERROR, "Unrecognized field argument %c in -A!\n", arg[k]);
+ 							n_errors++;
+--- a/src/blockmode.c
++++ b/src/blockmode.c
+@@ -145,3 +145,3 @@
+ 						default:
+-							GMT_Report (API, GMT_MSG_ERROR, "Unrecognized field argument %s in -A!\n", arg[k]);
++							GMT_Report (API, GMT_MSG_ERROR, "Unrecognized field argument %c in -A!\n", arg[k]);
+ 							n_errors++;
+--- a/src/dimfilter.c
++++ b/src/dimfilter.c
+@@ -1222,3 +1222,3 @@
+ 
+-			GMT_Report (API, GMT_MSG_DEBUG, "line %d passed\n", row);
++			GMT_Report (API, GMT_MSG_DEBUG, "line %llu passed\n", row);
+ 		}
+--- a/src/filter1d.c
++++ b/src/filter1d.c
+@@ -954,3 +954,3 @@
+ 	if (GMT->common.b.active[GMT_IN] && GMT->common.b.ncol[GMT_IN] < F.n_cols) Return (GMT_N_COLS_VARY,
+-		"Binary input data must have at least %d fields\n", F.n_cols);
++		"Binary input data must have at least %llu fields\n", F.n_cols);
+ 
+--- a/src/geodesy/gpsgridder.c
++++ b/src/geodesy/gpsgridder.c
+@@ -1173,10 +1173,10 @@
+ 		if (Ctrl->W.active && Ctrl->W.mode == GPSGRIDDER_GOT_SIG) {
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Separate u Misfit: N = %u\tMean = %g\tStd.dev = %g\tRMS = %g\tChi^2 = %g\n", n_uv, mean_u, std_u, rms_u, chi2u_sum);
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Separate v Misfit: N = %u\tMean = %g\tStd.dev = %g\tRMS = %g\tChi^2 = %g\n", n_uv, mean_v, std_v, rms_v, chi2v_sum);
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Total u,v Misfit : N = %u\tMean = %g\tStd.dev = %g\tRMS = %g\tChi^2 = %g\n", n_params, mean, std, rms, chi2u_sum + chi2v_sum);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Separate u Misfit: N = %llu\tMean = %g\tStd.dev = %g\tRMS = %g\tChi^2 = %g\n", n_uv, mean_u, std_u, rms_u, chi2u_sum);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Separate v Misfit: N = %llu\tMean = %g\tStd.dev = %g\tRMS = %g\tChi^2 = %g\n", n_uv, mean_v, std_v, rms_v, chi2v_sum);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Total u,v Misfit : N = %llu\tMean = %g\tStd.dev = %g\tRMS = %g\tChi^2 = %g\n", n_params, mean, std, rms, chi2u_sum + chi2v_sum);
+ 		}
+ 		else {
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Separate u Misfit: N = %u\tMean = %g\tStd.dev = %g\tRMS = %g\n", n_uv, mean_u, std_u, rms_u);
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Separate v Misfit: N = %u\tMean = %g\tStd.dev = %g\tRMS = %g\n", n_uv, mean_v, std_v, rms_v);
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Total u,v Misfit : N = %u\tMean = %g\tStd.dev = %g\tRMS = %g\n", n_params, mean, std, rms);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Separate u Misfit: N = %llu\tMean = %g\tStd.dev = %g\tRMS = %g\n", n_uv, mean_u, std_u, rms_u);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Separate v Misfit: N = %llu\tMean = %g\tStd.dev = %g\tRMS = %g\n", n_uv, mean_v, std_v, rms_v);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Total u,v Misfit : N = %llu\tMean = %g\tStd.dev = %g\tRMS = %g\n", n_params, mean, std, rms);
+ 		}
+--- a/src/geodesy/psvelo.c
++++ b/src/geodesy/psvelo.c
+@@ -1351,3 +1351,3 @@
+ 			case WEDGE:
+-				PSL_comment (PSL, "begin wedge number %li", n_rec);
++				PSL_comment (PSL, "begin wedge number %i", n_rec);
+ 				gmt_geo_to_xy (GMT, in[GMT_X], in[GMT_Y], &plot_x, &plot_y);
+@@ -1370,3 +1370,3 @@
+ 	if (n_warn) GMT_Report (API, GMT_MSG_INFORMATION, "%d vector heads had length exceeding the vector length and were skipped. Consider the +n<norm> modifier to -A\n", n_warn);
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Number of records read: %li\n", n_rec);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Number of records read: %i\n", n_rec);
+ 
+--- a/src/gmt_api.c
++++ b/src/gmt_api.c
+@@ -2517,3 +2517,3 @@
+ 			GMT_Report (API, GMT_MSG_INFORMATION,
+-				"Title string exceeds upper length of %d characters (will be truncated in non-netCDF grid files)\n", length);
++				"Title string exceeds upper length of %zu characters (will be truncated in non-netCDF grid files)\n", length);
+ 		}
+@@ -2523,3 +2523,3 @@
+ 			GMT_Report (API, GMT_MSG_INFORMATION,
+-				"Command string exceeds upper length of %d characters (will be truncated in non-netCDF grid files)\n", length);
++				"Command string exceeds upper length of %zu characters (will be truncated in non-netCDF grid files)\n", length);
+ 		}
+@@ -2529,3 +2529,3 @@
+ 			GMT_Report (API, GMT_MSG_INFORMATION,
+-				"Remark string exceeds upper length of %d characters (will be truncated in non-netCDF grid files)\n", length);
++				"Remark string exceeds upper length of %zu characters (will be truncated in non-netCDF grid files)\n", length);
+ 		}
+--- a/src/gmt_init.c
++++ b/src/gmt_init.c
+@@ -10269,3 +10269,3 @@
+ 		GMT_Report (GMT->parent, GMT_MSG_ERROR,
+-			"Binary input data (-bi) provides %d but must have at least %d columns\n",
++			"Binary input data (-bi) provides %llu but must have at least %llu columns\n",
+ 			GMT->common.b.ncol[GMT_IN], n_req);
+@@ -10275,3 +10275,3 @@
+ 		GMT_Report (GMT->parent, GMT_MSG_ERROR,
+-			"Binary input data (-bi) provides %d but column selection (-i) asks for %d columns\n",
++			"Binary input data (-bi) provides %llu but column selection (-i) asks for %llu columns\n",
+ 			GMT->common.b.ncol[GMT_IN], GMT->common.i.col.n_actual_cols);
+@@ -10281,3 +10281,3 @@
+ 		GMT_Report (GMT->parent, GMT_MSG_ERROR,
+-			"Binary output data (-bo) provides %d but column selection (-o) asks for %d columns\n",
++			"Binary output data (-bo) provides %llu but column selection (-o) asks for %llu columns\n",
+ 			GMT->common.b.ncol[GMT_OUT], GMT->common.o.col.n_cols);
+@@ -10286,3 +10286,3 @@
+ 
+-	GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Provides %d, expects %d-column binary data\n", GMT->common.b.ncol[GMT_IN], n_req);
++	GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Provides %llu, expects %llu-column binary data\n", GMT->common.b.ncol[GMT_IN], n_req);
+ 
+@@ -16545,3 +16545,3 @@
+ 	if (GMT->current.proj.n_geodesic_approx) {
+-		GMT_Report(GMT->parent, GMT_MSG_DEBUG, "Of % " PRIu64 " geodesic calls, % " PRIu64 " exceeded the iteration limit of 50.\n",
++		GMT_Report(GMT->parent, GMT_MSG_DEBUG, "Of %" PRIu64 " geodesic calls, %" PRIu64 " exceeded the iteration limit of 50.\n",
+ 		           GMT->current.proj.n_geodesic_calls, GMT->current.proj.n_geodesic_approx);
+@@ -20688,3 +20688,3 @@
+ 		GMT->common.o.active = false;	/* So we can parse -o again */
+-	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Reparse -%c%s\n", token, chropt[dir]);
++	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Reparse -%s%c\n", token, chropt[dir]);
+ 	gmt_parse_common_options (GMT, stropt[dir], chropt[dir], token);	/* Re-parse updated -i */
+--- a/src/gmt_io.c
++++ b/src/gmt_io.c
+@@ -1052,3 +1052,3 @@
+ 	if (n > GMT_MAX_COLUMNS) {
+-		GMT_Report (GMT->parent, GMT_MSG_ERROR, "Number of data columns (%d) exceeds limit (GMT_MAX_COLUMNS = %d)\n", n, GMT_MAX_COLUMNS);
++		GMT_Report (GMT->parent, GMT_MSG_ERROR, "Number of data columns (%llu) exceeds limit (GMT_MAX_COLUMNS = %d)\n", n, GMT_MAX_COLUMNS);
+ 		return (true);	/* Done with this file */
+@@ -3928,3 +3928,3 @@
+ 	if (gmt_M_rec_is_error (GMT))
+-		GMT_Report (GMT->parent, GMT_MSG_WARNING, "Mismatch between actual (%d) and expected (%d) fields near line %" PRIu64 " in file %s\n",
++		GMT_Report (GMT->parent, GMT_MSG_WARNING, "Mismatch between actual (%llu) and expected (%llu) fields near line %" PRIu64 " in file %s\n",
+ 					col_no, *n, GMT->current.io.data_record_number_in_tbl[GMT_IN], GMT->current.io.filename[GMT_IN]);
+@@ -4166,3 +4166,3 @@
+ 	else if (*n > GMT->current.io.ncols) {
+-		GMT_Report (GMT->parent, GMT_MSG_ERROR, "gmtio_nc_input is asking for %d columns, but file has only %" PRIu64 "\n",
++		GMT_Report (GMT->parent, GMT_MSG_ERROR, "gmtio_nc_input is asking for %llu columns, but file has only %" PRIu64 "\n",
+ 					*n, GMT->current.io.ncols);
+@@ -5315,3 +5315,3 @@
+ 	}
+-	GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "%s %d columns via binary records using format %s\n",
++	GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "%s %llu columns via binary records using format %s\n",
+ 				gmt_direction[direction], GMT->common.b.ncol[direction], message);
+@@ -5853,3 +5853,3 @@
+ 	if (n_cols > GMT_MAX_COLUMNS) {
+-		GMT_Report (GMT->parent, GMT_MSG_WARNING, "Number of output data columns (%d) exceeds limit (GMT_MAX_COLUMNS = %d)\n", n_cols, GMT_MAX_COLUMNS);
++		GMT_Report (GMT->parent, GMT_MSG_WARNING, "Number of output data columns (%llu) exceeds limit (GMT_MAX_COLUMNS = %d)\n", n_cols, GMT_MAX_COLUMNS);
+ 		return (true);	/* Skip record since we cannot access that many columns */
+@@ -8370,3 +8370,3 @@
+ 		if (poly && S->n_columns < 2) {
+-			GMT_Report (GMT->parent, GMT_MSG_ERROR, "File %s does not have at least 2 columns required for polygons (found %d)\n",
++			GMT_Report (GMT->parent, GMT_MSG_ERROR, "File %s does not have at least 2 columns required for polygons (found %llu)\n",
+ 						file, S->n_columns);
+--- a/src/gmt_map.c
++++ b/src/gmt_map.c
+@@ -10229,3 +10229,3 @@
+ 		N = (uint64_t) irint (GMT_ELLIPSE_APPROX * L / GMT->current.setting.map_line_step);
+-		GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Ellipse will be approximated by %d-sided polygon\n", N);
++		GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Ellipse will be approximated by %llu-sided polygon\n", N);
+ 		/* Approximate ellipse by a N-sided polygon */
+--- a/src/gmt_plot.c
++++ b/src/gmt_plot.c
+@@ -9726,3 +9726,3 @@
+ 	perim_n = gmtlib_lonpath (GMT, start_lon, pole_lat, yc, &x_perim, &y_perim);
+-	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Created path from %g/%g to %g/%g [%d points]\n", start_lon, pole_lat, start_lon, yc, perim_n);
++	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Created path from %g/%g to %g/%g [%llu points]\n", start_lon, pole_lat, start_lon, yc, perim_n);
+ 	/* 2. Allocate enough space for new polar cap polygon */
+@@ -9738,3 +9738,3 @@
+ 	m = perim_n;	/* Index of next output point */
+-	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Add perimeter data from k0->n [%d->%d], then 0->k0 [%d]\n", k0, n, k0);
++	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Add perimeter data from k0->n [%llu->%llu], then 0->k0 [%llu]\n", k0, n, k0);
+ 	for (k = k0; k < n; k++, m++) {
+@@ -9748,3 +9748,3 @@
+ 	/* Then add the opposite path to the pole, switching the longitude to stop_lon */
+-	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Add path from %g/%g to %g/%g [%d points]\n", stop_lon, yc, stop_lon, pole_lat, perim_n);
++	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Add path from %g/%g to %g/%g [%llu points]\n", stop_lon, yc, stop_lon, pole_lat, perim_n);
+ 	if (perim_n) {
+@@ -9761,3 +9761,3 @@
+ 	}
+-	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "New path has %d points, we allocated %d points\n", m, n_new);
++	GMT_Report (GMT->parent, GMT_MSG_DEBUG, "New path has %llu points, we allocated %llu points\n", m, n_new);
+ #if 0
+--- a/src/gmt_regexp.c
++++ b/src/gmt_regexp.c
+@@ -148,3 +148,3 @@
+ 		pcre2_get_error_message(errornumber, error, sizeof(error));
+-		GMT_Report (GMT->parent, GMT_MSG_ERROR, "gmtlib_regexp_match: PCRE2 compilation failed at offset %d: %s.\n", erroffset, error);
++		GMT_Report (GMT->parent, GMT_MSG_ERROR, "gmtlib_regexp_match: PCRE2 compilation failed at offset %zu: %s.\n", erroffset, error);
+ 		return (-GMT_RUNTIME_ERROR);
+--- a/src/gmt_remote.c
++++ b/src/gmt_remote.c
+@@ -681,3 +681,3 @@
+ 			if ((res == CURLE_OK) && (filesize > 0.0)) {	/* Got the size */
+-				GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Remote file %s: Size is %0.0f bytes\n", URL, filesize);
++				GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Remote file %s: Size is %0.0lld bytes\n", URL, filesize);
+ 				action = ((size_t)filesize < limit) ? 0 : (size_t)filesize;
+--- a/src/gmt_shore.c
++++ b/src/gmt_shore.c
+@@ -1448,3 +1448,3 @@
+ 
+-		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Reading GSHHS segments from bin # %5ld\r", c.bins[ind]);
++		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Reading GSHHS segments from bin # %5d\r", c.bins[ind]);
+ 		if ((err = gmt_get_shore_bin (GMT, ind, &c)) != 0) {
+@@ -1481,3 +1481,3 @@
+ 	}
+-	GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Reading GSHHS segments from bin # %5ld\n", c.bins[c.nb-1]);
++	GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Reading GSHHS segments from bin # %5d\n", c.bins[c.nb-1]);
+ 	if (tbl < n_alloc) D->table = gmt_M_memory (GMT, D->table, tbl, struct GMT_DATATABLE *);
+--- a/src/gmt_support.c
++++ b/src/gmt_support.c
+@@ -4617,5 +4617,5 @@
+ 	}
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Read %d triplets of triangulation indices from %s.\n", np, file);
+-	if (n_skipped) GMT_Report (API, GMT_MSG_WARNING, "Found %d indices triplets exceeding range of known vertices - skipped.\n", n_skipped);
+-	if (n_bad) GMT_Report (API, GMT_MSG_WARNING, "Found %d triplets with negative indices - skipped.\n", n_bad);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Read %lld triplets of triangulation indices from %s.\n", np, file);
++	if (n_skipped) GMT_Report (API, GMT_MSG_WARNING, "Found %llu indices triplets exceeding range of known vertices - skipped.\n", n_skipped);
++	if (n_bad) GMT_Report (API, GMT_MSG_WARNING, "Found %llu triplets with negative indices - skipped.\n", n_bad);
+ 
+@@ -11154,3 +11154,3 @@
+ 			if (gmt_access (GMT, L->file, R_OK)) {	/* Cannot read/find file */
+-				GMT_Report (GMT->parent, GMT_MSG_ERROR, "Option -%c: Cannot find/read fixed point file %s\n", L->file);
++				GMT_Report (GMT->parent, GMT_MSG_ERROR, "Option -%s: Cannot find/read fixed point file %s\n", L->file);
+ 				error++;
+@@ -11165,3 +11165,3 @@
+ 			if (gmt_access (GMT, L->file, R_OK)) {	/* Cannot read/find file */
+-				GMT_Report (GMT->parent, GMT_MSG_ERROR, "Option -%c: Cannot find/read crossing line file %s\n", L->file);
++				GMT_Report (GMT->parent, GMT_MSG_ERROR, "Option -%s: Cannot find/read crossing line file %s\n", L->file);
+ 				error++;
+@@ -18442,3 +18442,3 @@
+ 				t1 = t0 + new;
+-				GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Range (max - min) is not a whole multiple of inc. Adjusted max to %g\n", option, t1);
++				GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Range (max - min) is not a whole multiple of inc. Adjusted max to %c\n", option, t1);
+ 			}
+@@ -18451,3 +18451,3 @@
+ 				inc = range / nt;
+-				GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Range (max - min) is not a whole multiple of inc. Adjusted inc to %g\n", option, inc);
++				GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Range (max - min) is not a whole multiple of inc. Adjusted inc to %c\n", option, inc);
+ 			}
+--- a/src/gmtbinstats.c
++++ b/src/gmtbinstats.c
+@@ -727,3 +727,3 @@
+ 		}
+-		if (!(n_read % 16384)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed record %10ld\r", n_read);	/* 16384 = 2^14 */
++		if (!(n_read % 16384)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed record %10llu\r", n_read);	/* 16384 = 2^14 */
+ 	} while (true);
+@@ -733,3 +733,3 @@
+ 	}
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Processed record %10ld\n", n_read);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Processed record %10llu\n", n_read);
+ 
+--- a/src/gmtconnect.c
++++ b/src/gmtconnect.c
+@@ -823,3 +823,3 @@
+ 				}
+-				GMT_Report (API, GMT_MSG_DEBUG, "Forward Segment no %" PRIu64 " [Table %d Segment %" PRIu64 "]\n", segment[id].orig_id, G, L);
++				GMT_Report (API, GMT_MSG_DEBUG, "Forward Segment no %" PRIu64 " [Table %llu Segment %" PRIu64 "]\n", segment[id].orig_id, G, L);
+ 				out_p = gmtconnect_copy_this_segment (S, T[OPEN][out_seg], out_p, j, np-1);	/* Copy points, return array index where next point goes */
+@@ -839,3 +839,3 @@
+ 				}
+-				GMT_Report (API, GMT_MSG_DEBUG, "Reverse Segment no %" PRIu64 " [Table %d Segment %" PRIu64 "]\n", segment[id].orig_id, G, L);
++				GMT_Report (API, GMT_MSG_DEBUG, "Reverse Segment no %" PRIu64 " [Table %llu Segment %" PRIu64 "]\n", segment[id].orig_id, G, L);
+ 				out_p = gmtconnect_copy_this_segment (S, T[OPEN][out_seg], out_p, j, 0);	/* Copy points in reverse order, return array index where next point goes */
+--- a/src/gmtconvert.c
++++ b/src/gmtconvert.c
+@@ -941,3 +941,3 @@
+ 
+-	GMT_Report (API, GMT_MSG_INFORMATION, "%" PRIu64 " tables %s, %" PRIu64 " records passed (input cols = %d; output cols = %d)\n",
++	GMT_Report (API, GMT_MSG_INFORMATION, "%" PRIu64 " tables %s, %" PRIu64 " records passed (input cols = %llu; output cols = %llu)\n",
+ 		D[GMT_IN]->n_tables, method[Ctrl->A.active], D[GMT_OUT]->n_records, n_cols_in, n_cols_out);
+--- a/src/gmtinfo.c
++++ b/src/gmtinfo.c
+@@ -869,3 +869,3 @@
+ 			if (Ctrl->E.active && Ctrl->E.col >= ncol) {
+-  				GMT_Report (API, GMT_MSG_ERROR, "Option -E: Chosen column exceeds column range (0-%d).\n", ncol-1);
++  				GMT_Report (API, GMT_MSG_ERROR, "Option -E: Chosen column exceeds column range (0-%llu).\n", ncol-1);
+ 				Return (GMT_DIM_TOO_LARGE);
+@@ -873,3 +873,3 @@
+ 			if (Ctrl->T.active && Ctrl->T.col >= ncol) {
+-				GMT_Report (API, GMT_MSG_ERROR, "Option -T: Chosen column exceeds column range (0-%d).\n", ncol-1);
++				GMT_Report (API, GMT_MSG_ERROR, "Option -T: Chosen column exceeds column range (0-%llu).\n", ncol-1);
+ 				Return (GMT_DIM_TOO_LARGE);
+--- a/src/gmtmath.c
++++ b/src/gmtmath.c
+@@ -595,3 +595,3 @@
+ 	GMT_Message (API, GMT_TIME_NONE, "     FLOOR      1 1  ");	GMT_Usage (API, -21, "floor (A) (greatest integer <= A)"); 
+-	GMT_Message (API, GMT_TIME_NONE, "     FMOD       2 1  ");	GMT_Usage (API, -21, "A % B (remainder after truncated division)"); 
++	GMT_Message (API, GMT_TIME_NONE, "     FMOD       2 1  ");	GMT_Usage (API, -21, "A %B (remainder after truncated division)"); 
+ 	GMT_Message (API, GMT_TIME_NONE, "     FPDF       3 1  ");	GMT_Usage (API, -21, "F probability density distribution for F = A, nu1 = B and nu2 = C"); 
+@@ -5792,3 +5792,3 @@
+ 	if (s_arg < 0) {
+-		GMT_Report (GMT->parent, GMT_MSG_ERROR, "Argument to operator ROOTS must be a column number 0 < col < %d. Reset to 0\n", info->n_col);
++		GMT_Report (GMT->parent, GMT_MSG_ERROR, "Argument to operator ROOTS must be a column number 0 < col < %llu. Reset to 0\n", info->n_col);
+ 		s_arg = 0;
+@@ -5797,3 +5797,3 @@
+ 	if (info->r_col >= info->n_col) {
+-		GMT_Report (GMT->parent, GMT_MSG_ERROR, "Argument to operator ROOTS must be a column number 0 < col < %d. Reset to 0\n", info->n_col);
++		GMT_Report (GMT->parent, GMT_MSG_ERROR, "Argument to operator ROOTS must be a column number 0 < col < %llu. Reset to 0\n", info->n_col);
+ 		info->r_col = 0;
+--- a/src/gmtspatial.c
++++ b/src/gmtspatial.c
+@@ -1893,3 +1893,3 @@
+ 
+-				GMT_Report (API, GMT_MSG_INFORMATION, "Check if segment %" PRIu64 " from Table %d has duplicates:\n", seg, tbl);
++				GMT_Report (API, GMT_MSG_INFORMATION, "Check if segment %" PRIu64 " from Table %llu has duplicates:\n", seg, tbl);
+ 				if (same_feature) {	/* We must exclude this segment from the comparison otherwise we end up finding itself as a duplicate */
+@@ -2109,3 +2109,3 @@
+ 						if (gmt_parse_segment_item (GMT, S->header, "-Z", NULL))
+-							GMT_Report (API, GMT_MSG_ERROR, "Segment header %d-%" PRIu64 " already has a -Z flag, skipped\n", tbl, seg);
++							GMT_Report (API, GMT_MSG_ERROR, "Segment header %llu-%" PRIu64 " already has a -Z flag, skipped\n", tbl, seg);
+ 						else {	/* Add -Z<ID< to the segment header */
+@@ -2261,3 +2261,3 @@
+ 			if (kase[k1] > 1) {
+-				GMT_Report (API, GMT_MSG_ERROR, "Polygon # %d is inside more than one polygon or is both inside and contains other polygons\n", k1);
++				GMT_Report (API, GMT_MSG_ERROR, "Polygon # %llu is inside more than one polygon or is both inside and contains other polygons\n", k1);
+ 				gmt_M_free (GMT, kase);
+--- a/src/grdblend.c
++++ b/src/grdblend.c
+@@ -1099,6 +1099,6 @@
+ 
+-		if (row%10 == 0)  GMT_Report (API, GMT_MSG_INFORMATION, "Processed row %7ld of %d\r", row, Grid->header->n_rows);
++		if (row%10 == 0)  GMT_Report (API, GMT_MSG_INFORMATION, "Processed row %7u of %d\r", row, Grid->header->n_rows);
+ 
+ 	}
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Processed row %7ld\n", row);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Processed row %7u\n", row);
+ 	nx_final = Grid->header->n_columns;	ny_final = Grid->header->n_rows;
+--- a/src/grdedit.c
++++ b/src/grdedit.c
+@@ -570,3 +570,3 @@
+ 		else {
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Region in file remains unchanged: %g/%g/%g/%g\n", out_file,
++			GMT_Report (API, GMT_MSG_INFORMATION, "Region in file remains unchanged: %s/%g/%g/%g\n", out_file,
+ 				G->header->wesn[XLO], G->header->wesn[XHI], G->header->wesn[YLO], G->header->wesn[YHI]);
+--- a/src/grdfill.c
++++ b/src/grdfill.c
+@@ -482,3 +482,3 @@
+ 			if (i == 0 && rr == -1)
+-				GMT_Report (GMT->parent, GMT_MSG_DEBUG, "(%d %d %d %d)\n", j, rr, recx, recy);
++				GMT_Report (GMT->parent, GMT_MSG_DEBUG, "(%lld %lld %lld %lld)\n", j, rr, recx, recy);
+ 		}
+--- a/src/grdimage.c
++++ b/src/grdimage.c
+@@ -1327,3 +1327,3 @@
+ 	if ((ix = gmt_M_memory (GMT, NULL, Conf->n_columns + 1, int)) == NULL) {	/* Add 1 so we can get width without special test*/
+-		GMT_Report (GMT->parent, GMT_MSG_ERROR, "grdimage_img_variable_transparency: Allocation failure for %d integers\n", Conf->n_columns);
++		GMT_Report (GMT->parent, GMT_MSG_ERROR, "grdimage_img_variable_transparency: Allocation failure for %lld integers\n", Conf->n_columns);
+ 		return;
+@@ -1331,3 +1331,3 @@
+ 	if ((iy = gmt_M_memory (GMT, NULL, Conf->n_rows + 1, int)) == NULL) {	/* Same for height: add 1 */
+-		GMT_Report (GMT->parent, GMT_MSG_ERROR, "grdimage_img_variable_transparency: Allocation failure for %d integers\n", Conf->n_rows);
++		GMT_Report (GMT->parent, GMT_MSG_ERROR, "grdimage_img_variable_transparency: Allocation failure for %lld integers\n", Conf->n_rows);
+ 		return;
+--- a/src/grdlandmask.c
++++ b/src/grdlandmask.c
+@@ -404,3 +404,3 @@
+ 		bin = c.bins[ind];
+-		GMT_Report (API, GMT_MSG_DEBUG, "Working on block # %5ld\n", bin);
++		GMT_Report (API, GMT_MSG_DEBUG, "Working on block # %5u\n", bin);
+ 
+--- a/src/grdmath.c
++++ b/src/grdmath.c
+@@ -286,3 +286,3 @@
+ 	GMT_Message (API, GMT_TIME_NONE, "     FLOOR      1 1  ");	GMT_Usage (API, -21, "floor (A) (greatest integer <= A)");
+-	GMT_Message (API, GMT_TIME_NONE, "     FMOD       2 1  ");	GMT_Usage (API, -21, "A % B (remainder after truncated division)");
++	GMT_Message (API, GMT_TIME_NONE, "     FMOD       2 1  ");	GMT_Usage (API, -21, "A %B (remainder after truncated division)");
+ 	GMT_Message (API, GMT_TIME_NONE, "     FPDF       3 1  ");	GMT_Usage (API, -21, "F probability density function for F = A, nu1 = B and nu2 = C");
+@@ -3573,3 +3573,3 @@
+ 	for (row = 0; row < (openmp_int)info->G->header->my; row++) {
+-		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Row %d\n", row);
++		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Row %lld\n", row);
+ 		for (col = 0; col < (openmp_int)info->G->header->mx; col++) {	/* Visit each node */
+@@ -3629,3 +3629,3 @@
+ #else		/* Only allow -Vi message if not threaded */
+-		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Row %d\n", row);
++		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Row %lld\n", row);
+ #endif
+@@ -3690,3 +3690,3 @@
+ 		for (col = 0; col < (openmp_int)info->G->header->mx; col++, node++) {
+-			if (col == 0) GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Row %d\n", row);
++			if (col == 0) GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Row %lld\n", row);
+ 			if (stack[prev]->G->data[node] == 0.0)
+--- a/src/grdtrack.c
++++ b/src/grdtrack.c
+@@ -491,3 +491,3 @@
+ 							n_errors++;
+-							GMT_Report (API, GMT_MSG_ERROR, "Bad modifier (%s) given to -S.\n", p[0]);
++							GMT_Report (API, GMT_MSG_ERROR, "Bad modifier (%c) given to -S.\n", p[0]);
+ 							break;
+--- a/src/grdview.c
++++ b/src/grdview.c
+@@ -1435,3 +1435,3 @@
+ 		GMT_Report(API, GMT_MSG_INFORMATION, "Start rasterization\n");
+-		GMT_Report(API, GMT_MSG_DEBUG, "Scan line conversion at j-line %.6ld\n", start[0]);
++		GMT_Report(API, GMT_MSG_DEBUG, "Scan line conversion at j-line %.6d\n", start[0]);
+ 		for (j = start[0]; j != stop[0]; j += inc[0]) {
+@@ -1521,3 +1521,3 @@
+ 		}
+-		GMT_Report(API, GMT_MSG_DEBUG, "Scan line conversion at j-line %.6ld\n", j-1);
++		GMT_Report(API, GMT_MSG_DEBUG, "Scan line conversion at j-line %.6d\n", j-1);
+ 
+--- a/src/greenspline.c
++++ b/src/greenspline.c
+@@ -2554,5 +2554,5 @@
+ 		if (Ctrl->W.active)
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Misfit evaluation: N = %u\tMean = %g\tStd.dev = %g\tRMS = %g\tChi^2 = %g\n", nm, mean, std, rms, chi2_sum);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Misfit evaluation: N = %llu\tMean = %g\tStd.dev = %g\tRMS = %g\tChi^2 = %g\n", nm, mean, std, rms, chi2_sum);
+ 		else
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Misfit evaluation: N = %u\tMean = %g\tStd.dev = %g\tRMS = %g\n", nm, mean, std, rms);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Misfit evaluation: N = %llu\tMean = %g\tStd.dev = %g\tRMS = %g\n", nm, mean, std, rms);
+ 		GMT_Report (API, GMT_MSG_INFORMATION, "Variance evaluation: Data = %g\tModel = %g\tExplained = %5.1lf %%\n", var_sum, pvar_sum, 100.0 * pvar_sum / var_sum);
+--- a/src/gsfml/fzanalyzer.c
++++ b/src/gsfml/fzanalyzer.c
+@@ -864,3 +864,3 @@
+ 			n_sing = FZ_fit_model (GMT, S->data[XPOS_D], S->data[XPOS_Z], np_cross, corridor_half_width, FZ_width, n_FZ_widths, FZ_asym, n_FZ_asym, FZ_comp, n_FZ_comp, results, FZshape);
+-			if (n_sing) GMT_Report (API, GMT_MSG_NORMAL, "Warning: Cross profile %s generated %ld %% singular solutions\n", S->label, n_sing);
++			if (n_sing) GMT_Report (API, GMT_MSG_NORMAL, "Warning: Cross profile %s generated %d %% singular solutions\n", S->label, n_sing);
+ 	
+--- a/src/gsfml/fzblender.c
++++ b/src/gsfml/fzblender.c
+@@ -426,3 +426,3 @@
+ 		for (fz = 0; fz < Tin->n_segments; fz++) {	/* For each FZ to determine */
+-			GMT_Report (API, GMT_MSG_VERBOSE, "Detrend FZ %s [segment %ld]\n", Tin->segment[fz]->label, fz);
++			GMT_Report (API, GMT_MSG_VERBOSE, "Detrend FZ %s [segment %u]\n", Tin->segment[fz]->label, fz);
+ 			if (Ctrl->I.profile >= 0 || fz == (unsigned int)Ctrl->I.profile) continue;	/* Skip all but selected profile */
+@@ -518,3 +518,3 @@
+ 		for (fz = 0; fz < Tin->n_segments; fz++) {	/* For each FZ to determine */
+-			GMT_Report (API, GMT_MSG_VERBOSE, "Restore trends for FZ %s [segment %ld]\n", Tin->segment[fz]->label, fz);
++			GMT_Report (API, GMT_MSG_VERBOSE, "Restore trends for FZ %s [segment %u]\n", Tin->segment[fz]->label, fz);
+ 			if (Ctrl->I.profile >= 0 || fz == (unsigned int)Ctrl->I.profile) continue;	/* Skip all but selected profile */
+@@ -566,3 +566,3 @@
+ 
+-		GMT_Report (API, GMT_MSG_NORMAL, "Process FZ %s [segment %ld]\n", Tin->segment[fz]->label, fz);
++		GMT_Report (API, GMT_MSG_NORMAL, "Process FZ %s [segment %u]\n", Tin->segment[fz]->label, fz);
+ 		
+--- a/src/gsfml/mlconverter.c
++++ b/src/gsfml/mlconverter.c
+@@ -369,5 +369,5 @@
+ 	
+-	GMT_Report (API, GMT_MSG_NORMAL, "Encountered a total of %ld chrons\n", n_read);
+-	if (n_bad) GMT_Report (API, GMT_MSG_NORMAL, "Encountered %ld chrons that could not be converted to age with current timescale\n", n_bad);
+-	if (n_lax) GMT_Report (API, GMT_MSG_NORMAL, "Encountered %ld chrons that failed to conform to strict chron nomenclature\n", n_lax);
++	GMT_Report (API, GMT_MSG_NORMAL, "Encountered a total of %d chrons\n", n_read);
++	if (n_bad) GMT_Report (API, GMT_MSG_NORMAL, "Encountered %d chrons that could not be converted to age with current timescale\n", n_bad);
++	if (n_lax) GMT_Report (API, GMT_MSG_NORMAL, "Encountered %d chrons that failed to conform to strict chron nomenclature\n", n_lax);
+ 
+--- a/src/mapproject.c
++++ b/src/mapproject.c
+@@ -975,3 +975,3 @@
+ 			(i == GMT->current.setting.proj_ellipsoid) ? GMT_Message (API, GMT_TIME_NONE, "->") : GMT_Message (API, GMT_TIME_NONE,  "  ");
+-			GMT_Message (API, GMT_TIME_NONE, "%-23s %4ld %13.3f %14.9f\n",
++			GMT_Message (API, GMT_TIME_NONE, "%-23s %4d %13.3f %14.9f\n",
+ 			             GMT->current.setting.ref_ellipsoid[i].name, GMT->current.setting.ref_ellipsoid[i].date,
+@@ -988,3 +988,3 @@
+ 			          GMT_Message (API, GMT_TIME_NONE,  "  ");
+-			GMT_Message (API, GMT_TIME_NONE, "%3ld %-34s %-23s %5.0f %5.0f %5.0f %s\n",
++			GMT_Message (API, GMT_TIME_NONE, "%3u %-34s %-23s %5.0f %5.0f %5.0f %s\n",
+ 			             i, GMT->current.setting.proj_datum[i].name, GMT->current.setting.proj_datum[i].ellipsoid,
+--- a/src/mgd77/mgd77magref.c
++++ b/src/mgd77/mgd77magref.c
+@@ -583,3 +583,3 @@
+ 	if (GMT->common.b.active[GMT_OUT] && GMT->common.b.ncol[GMT_OUT] > 0 && n_out > GMT->common.b.ncol[GMT_OUT]) {
+-		GMT_Report (API, GMT_MSG_ERROR, "Binary output must have at least %d columns (your -bo option only set %d)\n", n_out, GMT->common.b.ncol[GMT_OUT]);
++		GMT_Report (API, GMT_MSG_ERROR, "Binary output must have at least %d columns (your -bo option only set %llu)\n", n_out, GMT->common.b.ncol[GMT_OUT]);
+ 		Return (GMT_RUNTIME_ERROR);
+@@ -599,3 +599,3 @@
+ 		if (T->n_columns < n_in) {
+-			GMT_Report (API, GMT_MSG_ERROR, "Table %d has %d columns, but from the used options we expect %d\n",
++			GMT_Report (API, GMT_MSG_ERROR, "Table %d has %llu columns, but from the used options we expect %d\n",
+ 			            tbl + 1, T->n_columns, n_in);
+--- a/src/mgd77/mgd77manage.c
++++ b/src/mgd77/mgd77manage.c
+@@ -713,3 +713,3 @@
+ 			if (GMT->current.io.status & GMT_IO_MISMATCH) {
+-				GMT_Report (API, GMT_MSG_ERROR, "Mismatch between actual (%d) and expected (%d) fields near line %d\n",
++				GMT_Report (API, GMT_MSG_ERROR, "Mismatch between actual (%d) and expected (%llu) fields near line %llu\n",
+ 				            n_fields, n_expected_fields, n);
+@@ -926,3 +926,3 @@
+ 			}
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Estimated IGRF at %d locations out of %d for cruise %s\n", n_sampled, D->H.n_records, list[argno]);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Estimated IGRF at %llu locations out of %llu for cruise %s\n", n_sampled, D->H.n_records, list[argno]);
+ 		}
+@@ -949,3 +949,3 @@
+ 			for (rec = 0; rec < D->H.n_records; rec++) colvalue[rec] = MGD77_Theoretical_Gravity (GMT, xvar[rec], yvar[rec], GF_version);
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Estimated IGRF at %d locations out of %d for cruise %s\n",
++			GMT_Report (API, GMT_MSG_INFORMATION, "Estimated IGRF at %llu locations out of %llu for cruise %s\n",
+ 			            D->H.n_records, D->H.n_records, list[argno]);
+@@ -966,3 +966,3 @@
+ 			for (rec = 0; rec < D->H.n_records; rec++) colvalue[rec] = MGD77_carter_correction (GMT, xvar[rec], yvar[rec], 1000.0 * tvar[rec], &Carter);
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Estimated IGRF at %d locations out of %d for cruise %s\n", D->H.n_records, D->H.n_records, list[argno]);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Estimated IGRF at %llu locations out of %llu for cruise %s\n", D->H.n_records, D->H.n_records, list[argno]);
+ 		}
+@@ -991,3 +991,3 @@
+ 			}
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Estimated recomputed magnetic anomaly at %d locations out of %d for cruise %s\n",
++			GMT_Report (API, GMT_MSG_INFORMATION, "Estimated recomputed magnetic anomaly at %llu locations out of %llu for cruise %s\n",
+ 			            n_sampled, D->H.n_records, list[argno]);
+@@ -1035,3 +1035,3 @@
+ 			}
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Sampled grid at %d locations out of %d for cruise %s\n", n_sampled, D->H.n_records, list[argno]);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Sampled grid at %llu locations out of %llu for cruise %s\n", n_sampled, D->H.n_records, list[argno]);
+ 		}
+@@ -1039,3 +1039,3 @@
+ 			if (n != D->H.n_records) {
+-				GMT_Report (API, GMT_MSG_ERROR, "Extra column data records (%d) do not match # of cruise records (%d) for %s\n",
++				GMT_Report (API, GMT_MSG_ERROR, "Extra column data records (%llu) do not match # of cruise records (%llu) for %s\n",
+ 				            n, D->H.n_records, list[argno]);
+@@ -1043,3 +1043,3 @@
+ 			}
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Appended column data for all %d records for cruise %s\n", D->H.n_records, list[argno]);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Appended column data for all %llu records for cruise %s\n", D->H.n_records, list[argno]);
+ 		}
+@@ -1087,3 +1087,3 @@
+ 				gmt_M_free (GMT, tmp_string);
+-				GMT_Report (API, GMT_MSG_INFORMATION, "Appended column data for %d locations out of %d for cruise %s\n",
++				GMT_Report (API, GMT_MSG_INFORMATION, "Appended column data for %llu locations out of %llu for cruise %s\n",
+ 				            n_sampled, D->H.n_records, list[argno]);
+@@ -1094,3 +1094,3 @@
+ 				gmt_M_free (GMT, tmp_string);
+-				GMT_Report (API, GMT_MSG_INFORMATION, "Appended column data for %d locations out of %d for cruise %s\n",
++				GMT_Report (API, GMT_MSG_INFORMATION, "Appended column data for %llu locations out of %llu for cruise %s\n",
+ 				            n_sampled, D->H.n_records, list[argno]);
+@@ -1109,3 +1109,3 @@
+ 				gmt_M_memcpy (colvalue, y, D->H.n_records, double);
+-				GMT_Report (API, GMT_MSG_INFORMATION, "Appended column data for %d locations out of %d for cruise %s\n",
++				GMT_Report (API, GMT_MSG_INFORMATION, "Appended column data for %llu locations out of %llu for cruise %s\n",
+ 				            n_sampled, D->H.n_records, list[argno]);
+@@ -1176,3 +1176,3 @@
+ 			if (n_recs != D->H.n_records) {
+-				GMT_Report (API, GMT_MSG_ERROR, "E77 Conflict %s: n_recs = %d versus %d = aborting\n", efile, n_recs, D->H.n_records);
++				GMT_Report (API, GMT_MSG_ERROR, "E77 Conflict %s: n_recs = %llu versus %llu = aborting\n", efile, n_recs, D->H.n_records);
+ 				e_error++;
+@@ -1654,7 +1654,7 @@
+ 	if (Ctrl->D.active)
+-		GMT_Report (API, GMT_MSG_INFORMATION, "Removed %d data columns from %d MGD77 files\n", n_delete, n_changed);
++		GMT_Report (API, GMT_MSG_INFORMATION, "Removed %llu data columns from %llu MGD77 files\n", n_delete, n_changed);
+ 	else if (Ctrl->A.mode == MODE_e)
+-		GMT_Report (API, GMT_MSG_INFORMATION, "E77 corrections applied to %d MGD77 files\n", n_changed);
++		GMT_Report (API, GMT_MSG_INFORMATION, "E77 corrections applied to %llu MGD77 files\n", n_changed);
+ 	else
+-		GMT_Report (API, GMT_MSG_INFORMATION, "Sampled data for %d MGD77 files\n", n_changed);
++		GMT_Report (API, GMT_MSG_INFORMATION, "Sampled data for %llu MGD77 files\n", n_changed);
+ 
+--- a/src/mgd77/mgd77track.c
++++ b/src/mgd77/mgd77track.c
+@@ -920,3 +920,3 @@
+ 
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Plotted %d cruises\n", n_cruises);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Plotted %llu cruises\n", n_cruises);
+ 
+--- a/src/nearneighbor.c
++++ b/src/nearneighbor.c
+@@ -500,3 +500,3 @@
+ 		n++;
+-		if (!(n % 16384)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed record %10ld\r", n);	/* 16384 = 2^14 */
++		if (!(n % 16384)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed record %10llu\r", n);	/* 16384 = 2^14 */
+ 		if (n == n_alloc) {
+@@ -512,3 +512,3 @@
+ 	}
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Processed record %10ld\n", n);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Processed record %10llu\n", n);
+ 
+@@ -565,5 +565,5 @@
+ 		}
+-		if ((rowu % 128) == 0) GMT_Report (API, GMT_MSG_INFORMATION, "Gridded row %10ld\r", rowu);
++		if ((rowu % 128) == 0) GMT_Report (API, GMT_MSG_INFORMATION, "Gridded row %10u\r", rowu);
+ 	}
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Gridded row %10ld\n", rowu);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Gridded row %10u\n", rowu);
+ 
+--- a/src/postscriptlight.c
++++ b/src/postscriptlight.c
+@@ -1154,3 +1154,3 @@
+ 	if ((C->internal.buffer = PSL_memory (C, C->internal.buffer, C->internal.n_alloc, char)) == NULL) {
+-		PSL_message (C, PSL_MSG_ERROR, "Error: Could not allocate %d additional buffer space - this will not end well\n", len);
++		PSL_message (C, PSL_MSG_ERROR, "Error: Could not allocate %zu additional buffer space - this will not end well\n", len);
+ 	}
+@@ -1273,3 +1273,3 @@
+ 	if (out > in) {
+-		PSL_message (PSL, PSL_MSG_INFORMATION, "RLE inflated %d to %d bytes. No compression done.\n", in, out);
++		PSL_message (PSL, PSL_MSG_INFORMATION, "RLE inflated %zu to %zu bytes. No compression done.\n", in, out);
+ 		PSL_free (output);
+@@ -1279,3 +1279,3 @@
+ 	/* Return number of output bytes and output buffer */
+-	PSL_message (PSL, PSL_MSG_INFORMATION, "RLE compressed %d to %d bytes (%.1f%% savings)\n", in, out, 100.0f*(1.0f-(float)out/in));
++	PSL_message (PSL, PSL_MSG_INFORMATION, "RLE compressed %zu to %zu bytes (%.1f%% savings)\n", in, out, 100.0f*(1.0f-(float)out/in));
+ 	*nbytes = out;
+@@ -1361,3 +1361,3 @@
+ 	if (output->nbytes > in) {
+-		PSL_message (PSL, PSL_MSG_INFORMATION, "LZW inflated %d to %d bytes. No compression done.\n", in, output->nbytes);
++		PSL_message (PSL, PSL_MSG_INFORMATION, "LZW inflated %zu to %zu bytes. No compression done.\n", in, output->nbytes);
+ 		PSL_free (code);
+@@ -1369,3 +1369,3 @@
+ 	/* Return number of output bytes and output buffer; release code table */
+-	PSL_message (PSL, PSL_MSG_INFORMATION, "LZW compressed %d to %d bytes (%.1f%% savings)\n", in, output->nbytes, 100.0f*(1.0f-(float)output->nbytes/in));
++	PSL_message (PSL, PSL_MSG_INFORMATION, "LZW compressed %zu to %zu bytes (%.1f%% savings)\n", in, output->nbytes, 100.0f*(1.0f-(float)output->nbytes/in));
+ 	*nbytes = output->nbytes;
+@@ -4701,3 +4701,3 @@
+ 
+-		PSL_command (PSL, "%%%%BoundingBox: 0 0 %d %d\n", lrint (PSL->internal.p_width), lrint (PSL->internal.p_height));
++		PSL_command (PSL, "%%%%BoundingBox: 0 0 %ld %ld\n", lrint (PSL->internal.p_width), lrint (PSL->internal.p_height));
+ 		/* The spaces below are to accommodate eventual need by psconvert when working with in-memory-PS */
+--- a/src/potential/gmtgravmag3d.c
++++ b/src/potential/gmtgravmag3d.c
+@@ -686,3 +686,3 @@
+ 
+-	GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Read %d indices triplets from %s.\n", np, Ctrl->T.t_file);
++	GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Read %llu indices triplets from %s.\n", np, Ctrl->T.t_file);
+ 	if (n_skipped)
+--- a/src/potential/grdflexure.c
++++ b/src/potential/grdflexure.c
+@@ -1285,3 +1285,3 @@
+ 				if (!doubleAlmostEqualZero (this_time.value, s_time)) {	/* These should be the same after accounting for units and scale */
+-					GMT_Report (API, GMT_MSG_ERROR, "Time mismatch between numerical and time tag for record % "PRIu64 " while reading load file list %s\n", row, Ctrl->In.file);
++					GMT_Report (API, GMT_MSG_ERROR, "Time mismatch between numerical and time tag for record %"PRIu64 " while reading load file list %s\n", row, Ctrl->In.file);
+ 					Return (API->error);
+--- a/src/potential/grdseamount.c
++++ b/src/potential/grdseamount.c
+@@ -1693,3 +1693,3 @@
+ 			/* Ok, we are inside the region - process data */
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Evaluate seamount # %6d [%c]\n", smt, this_smt.code);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Evaluate seamount # %6llu [%c]\n", smt, this_smt.code);
+ 
+@@ -1808,3 +1808,3 @@
+ 					phi_0 = 100.0 * theta * Vs_0 / V0;	/* Compute the equivalent phi for the final Vs_0 volume */
+-					GMT_Report (API, GMT_MSG_INFORMATION, "Seamount # %d Slide %d: r2 = %.16lg r1 = %.16lg rc = %.16lg rd = %.16lg, u0 = %.16lg, p = %.16lg, Vs = %.16lg, Vf = %.16lg phi = %lg%%\n",
++					GMT_Report (API, GMT_MSG_INFORMATION, "Seamount # %llu Slide %d: r2 = %.16lg r1 = %.16lg rc = %.16lg rd = %.16lg, u0 = %.16lg, p = %.16lg, Vs = %.16lg, Vf = %.16lg phi = %lg%%\n",
+ 						smt, slide, this_smt.Slide[slide].r2, this_smt.Slide[slide].r1, this_smt.Slide[slide].rc, this_smt.Slide[slide].rd, this_smt.Slide[slide].u0_effective, this_smt.Slide[slide].p, Vs * theta * s_bar, Vf * theta, phi_0);
+@@ -1934,3 +1934,3 @@
+ 				double mean_rho = sum_rz / sum_z;
+-				GMT_Report (API, GMT_MSG_INFORMATION, "Seamount # %d mean density: %g\n", n_smts, mean_rho);
++				GMT_Report (API, GMT_MSG_INFORMATION, "Seamount # %llu mean density: %g\n", n_smts, mean_rho);
+ 			}
+--- a/src/psclip.c
++++ b/src/psclip.c
+@@ -335,3 +335,3 @@
+ 					gmt_set_seg_minmax (GMT, D->geometry, 2, S);	/* Update min/max of x/y only */
+-					GMT_Report (API, GMT_MSG_DEBUG, "Resample polygon, now has %d points\n", S->n_rows);
++					GMT_Report (API, GMT_MSG_DEBUG, "Resample polygon, now has %llu points\n", S->n_rows);
+ 				}
+@@ -365,3 +365,3 @@
+ 					gmt_set_seg_minmax (GMT, D->geometry, 2, S);	/* Update min/max of x/y only */
+-					GMT_Report (API, GMT_MSG_DEBUG, "Resample polygon, now has %d points\n", S->n_rows);
++					GMT_Report (API, GMT_MSG_DEBUG, "Resample polygon, now has %llu points\n", S->n_rows);
+ 				}
+--- a/src/pscoast.c
++++ b/src/pscoast.c
+@@ -1229,3 +1229,3 @@
+ 	if (need_coast_base) {
+-		GMT_Report (API, GMT_MSG_DEBUG, "Working on bin # %5ld\n", bin);
++		GMT_Report (API, GMT_MSG_DEBUG, "Working on bin # %5d\n", bin);
+ 		gmt_shore_cleanup (GMT, &c);
+--- a/src/pscontour.c
++++ b/src/pscontour.c
+@@ -868,3 +868,3 @@
+ 		np = gmt_delaunay (GMT, x, y, n, &ind);
+-		GMT_Report (API, GMT_MSG_INFORMATION, "Obtained %d indices triplets via Delauney triangulation [%s].\n",
++		GMT_Report (API, GMT_MSG_INFORMATION, "Obtained %llu indices triplets via Delauney triangulation [%s].\n",
+ 		            np, tri_algorithm[GMT->current.setting.triangulate]);
+--- a/src/psconvert.c
++++ b/src/psconvert.c
+@@ -1460,3 +1460,3 @@
+ 	dim[GMT_Z] = 3;	/* This might change if we do monochrome at some point */
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Image dimensions %d\t%d\n", dim[GMT_X], dim[GMT_Y]);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Image dimensions %llu\t%llu\n", dim[GMT_X], dim[GMT_Y]);
+ 
+@@ -1487,3 +1487,3 @@
+ 			junk_n = read (fd[0], tmp, (unsigned int)(nCols * nBands));	/* Read a row of nCols by nBands bytes of data */
+-			GMT_Report (API, GMT_MSG_DEBUG, "psconvert_pipe_ghost: Read %d bytes row %d\n", junk_n, row);
++			GMT_Report (API, GMT_MSG_DEBUG, "psconvert_pipe_ghost: Read %d bytes row %llu\n", junk_n, row);
+ 			for (col = n = 0; col < nCols; col++)
+@@ -3032,3 +3032,3 @@
+ 	if (fpw != NULL) fclose (fpw);
+-	GMT_Report (API, GMT_MSG_DEBUG, "Final input buffer length was % "PRIuS "\n", line_size);
++	GMT_Report (API, GMT_MSG_DEBUG, "Final input buffer length was %"PRIuS "\n", line_size);
+ 
+--- a/src/pstext.c
++++ b/src/pstext.c
+@@ -327,3 +327,3 @@
+ 		for (i = 0; i < API->GMT->session.n_fonts; i++) {
+-			gmt_message (API->GMT, "%7ld: ", i);
++			gmt_message (API->GMT, "%7u: ", i);
+ 			GMT_Usage (API, -9, "%s", API->GMT->session.font[i].name);
+--- a/src/psxyz.c
++++ b/src/psxyz.c
+@@ -704,3 +704,3 @@
+ 		if (!S->sidebyside && out[k] < out[k-1]) {
+-			GMT_Report (GMT->parent, GMT_MSG_ERROR, "The -Sb|B|o|O options require monotonically increasing band-values - not true near line %d\n", rec);
++			GMT_Report (GMT->parent, GMT_MSG_ERROR, "The -Sb|B|o|O options require monotonically increasing band-values - not true near line %llu\n", rec);
+ 			return true;
+@@ -961,3 +961,3 @@
+ 			if (S.shade3D) {
+-				GMT_Report (API, GMT_MSG_DEBUG, "3-D shading illusion: lux[k] = %g\n", k, lux[k]);
++				GMT_Report (API, GMT_MSG_DEBUG, "3-D shading illusion: lux[k] = %u\n", k, lux[k]);
+ 				gmt_illuminate (GMT, lux[k], rgb[k]);
+@@ -1439,3 +1439,3 @@
+ 						if (gmt_M_is_dnan (in[ex3])) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Rounded rectangle corner radius = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Rounded rectangle corner radius = NaN near line %llu. Skipped\n", n_total_read);
+ 							continue;
+@@ -1450,3 +1450,3 @@
+ 						if (gmt_M_is_dnan (in[ex1])) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Rectangle width = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Rectangle width = NaN near line %llu. Skipped\n", n_total_read);
+ 							continue;
+@@ -1455,3 +1455,3 @@
+ 						if (gmt_M_is_dnan (in[ex2])) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Rectangle height = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Rectangle height = NaN near line %llu. Skipped\n", n_total_read);
+ 							continue;
+@@ -1470,3 +1470,3 @@
+ 						if (gmt_M_is_dnan (Az)) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Ellipse/Rectangle angle = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Ellipse/Rectangle angle = NaN near line %llu. Skipped\n", n_total_read);
+ 							continue;
+@@ -1474,3 +1474,3 @@
+ 						if (gmt_M_is_dnan (axes[GMT_X])) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Ellipse/Rectangle width or major axis = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Ellipse/Rectangle width or major axis = NaN near line %llu. Skipped\n", n_total_read);
+ 							continue;
+@@ -1478,3 +1478,3 @@
+ 						if (gmt_M_is_dnan (axes[GMT_Y])) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Ellipse/Rectangle height or minor axis = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Ellipse/Rectangle height or minor axis = NaN near line %llu. Skipped\n", n_total_read);
+ 							continue;
+@@ -1524,3 +1524,3 @@
+ 					if (gmt_M_is_dnan (data_magnitude)) {
+-						GMT_Report (API, GMT_MSG_WARNING, "Vector magnitude = NaN near line %d. Skipped\n", n_total_read);
++						GMT_Report (API, GMT_MSG_WARNING, "Vector magnitude = NaN near line %llu. Skipped\n", n_total_read);
+ 						continue;
+@@ -1528,3 +1528,3 @@
+ 					if (gmt_M_is_dnan (d)) {
+-						GMT_Report (API, GMT_MSG_WARNING, "Vector azimuth = NaN near line %d. Skipped\n", n_total_read);
++						GMT_Report (API, GMT_MSG_WARNING, "Vector azimuth = NaN near line %llu. Skipped\n", n_total_read);
+ 						continue;
+@@ -1543,3 +1543,3 @@
+ 						if (gmt_M_is_dnan (x_2) || gmt_M_is_dnan (y_2)) {
+-							GMT_Report (API, GMT_MSG_ERROR, "Vector head coordinates contain NaNs near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_ERROR, "Vector head coordinates contain NaNs near line %llu. Skipped\n", n_total_read);
+ 							continue;
+@@ -1600,3 +1600,3 @@
+ 					if (gmt_M_is_dnan (data[n].dim[0])) {
+-						GMT_Report (API, GMT_MSG_WARNING, "Geovector azimuth = NaN near line %d. Skipped\n", n_total_read);
++						GMT_Report (API, GMT_MSG_WARNING, "Geovector azimuth = NaN near line %llu. Skipped\n", n_total_read);
+ 						continue;
+@@ -1604,3 +1604,3 @@
+ 					if (gmt_M_is_dnan (data[n].dim[1])) {
+-						GMT_Report (API, GMT_MSG_WARNING, "Geovector length = NaN near line %d. Skipped\n", n_total_read);
++						GMT_Report (API, GMT_MSG_WARNING, "Geovector length = NaN near line %llu. Skipped\n", n_total_read);
+ 						continue;
+@@ -1619,3 +1619,3 @@
+ 					if (gmt_M_is_dnan (length)) {
+-						GMT_Report (API, GMT_MSG_WARNING, "Math angle arc length = NaN near line %d. Skipped\n", n_total_read);
++						GMT_Report (API, GMT_MSG_WARNING, "Math angle arc length = NaN near line %llu. Skipped\n", n_total_read);
+ 						continue;
+@@ -1639,3 +1639,3 @@
+ 						if (gmt_M_is_dnan (in[col])) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Wedge outer diameter = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Wedge outer diameter = NaN near line %llu. Skipped\n", n_total_read);
+ 								continue;
+@@ -1648,3 +1648,3 @@
+ 						if (gmt_M_is_dnan (in[col])) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Wedge start angle = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Wedge start angle = NaN near line %llu. Skipped\n", n_total_read);
+ 								continue;
+@@ -1653,3 +1653,3 @@
+ 						if (gmt_M_is_dnan (in[col])) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Wedge stop angle = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Wedge stop angle = NaN near line %llu. Skipped\n", n_total_read);
+ 								continue;
+@@ -1664,3 +1664,3 @@
+ 						if (gmt_M_is_dnan (in[col])) {
+-							GMT_Report (API, GMT_MSG_WARNING, "Wedge inner diameter = NaN near line %d. Skipped\n", n_total_read);
++							GMT_Report (API, GMT_MSG_WARNING, "Wedge inner diameter = NaN near line %llu. Skipped\n", n_total_read);
+ 							continue;
+--- a/src/seis/pscoupe.c
++++ b/src/seis/pscoupe.c
+@@ -1681,3 +1681,3 @@
+ 
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Number of records read: %li\n", n_rec);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Number of records read: %i\n", n_rec);
+ 
+--- a/src/seis/psmeca.c
++++ b/src/seis/psmeca.c
+@@ -1114,3 +1114,3 @@
+ 
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Number of records read: %li\n", n_rec);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Number of records read: %i\n", n_rec);
+ 
+--- a/src/seis/pssac.c
++++ b/src/seis/pssac.c
+@@ -674,3 +674,3 @@
+ 	}
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Collecting %ld SAC files to plot.\n", n_files);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Collecting %u SAC files to plot.\n", n_files);
+ 
+@@ -845,3 +845,3 @@
+ 						if (floatAlmostEqualZero((float)y0, SAC_FLOAT_UNDEF)) {
+-							GMT_Report (API, GMT_MSG_ERROR, "=> %s: user%d not defined in SAC header, skipped.\n", user, L[n].file);
++							GMT_Report (API, GMT_MSG_ERROR, "=> %u: user%s not defined in SAC header, skipped.\n", user, L[n].file);
+ 							continue;
+--- a/src/sphdistance.c
++++ b/src/sphdistance.c
+@@ -506,3 +506,3 @@
+ 	for (node = 0; node < n; node++) {
+-		GMT_Report (API, GMT_MSG_INFORMATION, "Processing polygon %7ld\r", node);
++		GMT_Report (API, GMT_MSG_INFORMATION, "Processing polygon %7llu\r", node);
+ 		if (Ctrl->Q.active) {	/* Just point to next polygon */
+@@ -604,3 +604,3 @@
+ 	}
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Processing polygon %7ld\n", node);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Processing polygon %7llu\n", node);
+ 
+--- a/src/sphtriangulate.c
++++ b/src/sphtriangulate.c
+@@ -121,3 +121,3 @@
+ 		}
+-		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Output %d unique triangle polygons\n", D->n);
++		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Output %llu unique triangle polygons\n", D->n);
+ 		for (k = ij = 0; k < D->n; k++, ij += TRI_NROW) {	/* For each triangle */
+@@ -353,3 +353,3 @@
+ 		}
+-		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Output %d unique Voronoi arcs\n", n_arcs);
++		GMT_Report (GMT->parent, GMT_MSG_INFORMATION, "Output %llu unique Voronoi arcs\n", n_arcs);
+ 
+@@ -662,3 +662,3 @@
+ 		if (n_dup)
+-			GMT_Report (API, GMT_MSG_WARNING, "Skipped %d duplicate points in segments\n", n_dup);
++			GMT_Report (API, GMT_MSG_WARNING, "Skipped %llu duplicate points in segments\n", n_dup);
+ 		else
+@@ -669,3 +669,3 @@
+ 
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Do Voronoi construction using %d points\n", n);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Do Voronoi construction using %llu points\n", n);
+ 
+--- a/src/spotter/grdspotter.c
++++ b/src/spotter/grdspotter.c
+@@ -803,5 +803,5 @@
+ 
+-		if (!(n_nodes%100)) GMT_Report (API, GMT_MSG_INFORMATION, "Row %5ld Processed %5" PRIu64" nodes [%5ld/%.1f]\r", row, n_nodes, n_flow, mem * B_TO_MB);
++		if (!(n_nodes%100)) GMT_Report (API, GMT_MSG_INFORMATION, "Row %5u Processed %5" PRIu64" nodes [%5llu/%.1f]\r", row, n_nodes, n_flow, mem * B_TO_MB);
+ 	}
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Row %5ld Processed %5" PRIu64 " nodes [%5ld/%.1f]\n", row, n_nodes, n_flow, mem * B_TO_MB);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Row %5u Processed %5" PRIu64 " nodes [%5llu/%.1f]\n", row, n_nodes, n_flow, mem * B_TO_MB);
+ 	GMT_Report (API, GMT_MSG_INFORMATION, "On average, each node was visited %g times\n", n_more_than_once / n_unique_nodes);
+@@ -862,3 +862,3 @@
+ 				}
+-				if (!(m%10000)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5ld flowlines\r", m);
++				if (!(m%10000)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5llu flowlines\r", m);
+ 			}
+@@ -917,3 +917,3 @@
+ 				if (Ctrl->PA.active) PA->data[flowline[m].ij] = (gmt_grdfloat) (pa * PA_2_T);
+-				if (!(m%10000)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5ld flowlines\r", m);
++				if (!(m%10000)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5llu flowlines\r", m);
+ 			}
+@@ -956,5 +956,5 @@
+ 				gmt_M_free (GMT, c);
+-				GMT_Report (API, GMT_MSG_INFORMATION, "Row %5ld: Processed %5" PRIu64 " flowlines\r", row, n_nodes);
++				GMT_Report (API, GMT_MSG_INFORMATION, "Row %5u: Processed %5" PRIu64 " flowlines\r", row, n_nodes);
+ 			}
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Row %5ld: Processed %5" PRIu64 " flowlines\n", row, n_nodes);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Row %5u: Processed %5" PRIu64 " flowlines\n", row, n_nodes);
+ 		}
+@@ -988,3 +988,3 @@
+ 			GMT_Report (API, GMT_MSG_WARNING, "%" PRIu64 " of %" PRIu64 " total flowlines entered CVA region.\n", n_nodes, n_flow);
+-			GMT_Report (API, GMT_MSG_WARNING, "Flowlines consumed %d Mb of memory.\n", lrint (mem * B_TO_MB));
++			GMT_Report (API, GMT_MSG_WARNING, "Flowlines consumed %ld Mb of memory.\n", lrint (mem * B_TO_MB));
+ 			GMT_Report (API, GMT_MSG_WARNING, "Estimate %d CVA max locations using bootstrapping.\n", Ctrl->W.n_try);
+@@ -1030,3 +1030,3 @@
+ 				}
+-				if (!(m%10000)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5ld flowlines\r", m);
++				if (!(m%10000)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5llu flowlines\r", m);
+ 			}
+--- a/src/spotter/hotspotter.c
++++ b/src/spotter/hotspotter.c
+@@ -548,3 +548,3 @@
+ 
+-		if (!(n_smts%100)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5ld seamounts\r", n_smts);
++		if (!(n_smts%100)) GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5llu seamounts\r", n_smts);
+ 	} while (true);
+@@ -559,3 +559,3 @@
+ 
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5ld seamounts\n", n_smts);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Processed %5llu seamounts\n", n_smts);
+ 
+--- a/src/spotter/rotsmoother.c
++++ b/src/spotter/rotsmoother.c
+@@ -444,3 +444,3 @@
+ 			n_use = last - first;	/* Number of rotations in the interval */
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Found %d rots for the time interval %g <= t < %g\n", n_use, t_lo, t_hi);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Found %llu rots for the time interval %g <= t < %g\n", n_use, t_lo, t_hi);
+ 		}
+@@ -450,3 +450,3 @@
+ 			n_use = n_read;	/* Number of rotations in the interval */
+-			GMT_Report (API, GMT_MSG_INFORMATION, "Found %d rots for time = %g\n", n_use, t_lo);
++			GMT_Report (API, GMT_MSG_INFORMATION, "Found %llu rots for time = %g\n", n_use, t_lo);
+ 		}
+@@ -622,3 +622,3 @@
+ 		GMT_Report (API, GMT_MSG_ERROR, "No smoothed poles created - is filterwidth too small?\n");
+-		if (n_total_use != n_read) GMT_Report (API, GMT_MSG_ERROR, "Read %ld poles, used %7ld\n", n_read, n_total_use);
++		if (n_total_use != n_read) GMT_Report (API, GMT_MSG_ERROR, "Read %llu poles, used %7llu\n", n_read, n_total_use);
+ 	}
+--- a/src/surface.c
++++ b/src/surface.c
+@@ -1105,3 +1105,3 @@
+ 		/* Now loop over all interior data nodes */
+-		GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Iteration %d\n", iteration_count);
++		GMT_Report (GMT->parent, GMT_MSG_DEBUG, "Iteration %llu\n", iteration_count);
+ 
+--- a/src/triangle.c
++++ b/src/triangle.c
+@@ -15781,3 +15781,3 @@
+     }
+-    printf(" milliseconds:  %ld\n", 1000l * (tv2.tv_sec - tv1.tv_sec) +
++    printf(" milliseconds:  %lld\n", 1000l * (tv2.tv_sec - tv1.tv_sec) +
+            (tv2.tv_usec - tv1.tv_usec) / 1000l);
+@@ -15809,3 +15809,3 @@
+     if (b.usesegments && !b.refine) {
+-      printf("Segment milliseconds:  %ld\n",
++      printf("Segment milliseconds:  %lld\n",
+              1000l * (tv3.tv_sec - tv2.tv_sec) +
+@@ -15842,3 +15842,3 @@
+     if (b.poly && !b.refine) {
+-      printf("Hole milliseconds:  %ld\n", 1000l * (tv4.tv_sec - tv3.tv_sec) +
++      printf("Hole milliseconds:  %lld\n", 1000l * (tv4.tv_sec - tv3.tv_sec) +
+              (tv4.tv_usec - tv3.tv_usec) / 1000l);
+@@ -15859,3 +15859,3 @@
+     if (b.quality) {
+-      printf("Quality milliseconds:  %ld\n",
++      printf("Quality milliseconds:  %lld\n",
+              1000l * (tv5.tv_sec - tv4.tv_sec) +
+@@ -16004,6 +16004,6 @@
+     gettimeofday(&tv6, &tz);
+-    printf("\nOutput milliseconds:  %ld\n",
++    printf("\nOutput milliseconds:  %lld\n",
+            1000l * (tv6.tv_sec - tv5.tv_sec) +
+            (tv6.tv_usec - tv5.tv_usec) / 1000l);
+-    printf("Total running milliseconds:  %ld\n",
++    printf("Total running milliseconds:  %lld\n",
+            1000l * (tv6.tv_sec - tv0.tv_sec) +
+--- a/src/windbarbs/psbarb.c
++++ b/src/windbarbs/psbarb.c
+@@ -552,3 +552,3 @@
+ 			if (gmt_M_is_dnan (data[n].dim[0])) {
+-				GMT_Report (API, GMT_MSG_VERBOSE, "Warning: Wind barb azimuth = NaN near line %d\n", n_total_read);
++				GMT_Report (API, GMT_MSG_VERBOSE, "Warning: Wind barb azimuth = NaN near line %llu\n", n_total_read);
+ 				continue;
+@@ -556,3 +556,3 @@
+ 			if (gmt_M_is_dnan (in[ex2+2*S.read_size])) {
+-				GMT_Report (API, GMT_MSG_VERBOSE, "Warning: Wind speed = NaN near line %d\n", n_total_read);
++				GMT_Report (API, GMT_MSG_VERBOSE, "Warning: Wind speed = NaN near line %llu\n", n_total_read);
+ 				continue;
+--- a/src/windbarbs/windbarb.c
++++ b/src/windbarbs/windbarb.c
+@@ -193,3 +193,3 @@
+ 					if (gmt_getfill (GMT, &p[1], &B->fill)) {
+-						GMT_Report (GMT->parent, GMT_MSG_NORMAL, "Option -Q: Bad +g-|<fill> modifier %c\n", &p[1]);
++						GMT_Report (GMT->parent, GMT_MSG_NORMAL, "Option -Q: Bad +g-|<fill> modifier %s\n", &p[1]);
+ 						error++;
+@@ -220,3 +220,3 @@
+ 					if (gmt_getpen (GMT, &p[j], &B->pen)) {
+-						GMT_Report (GMT->parent, GMT_MSG_NORMAL, "Option -Q: Bad +p-|<pen> modifier %c\n", &p[1]);
++						GMT_Report (GMT->parent, GMT_MSG_NORMAL, "Option -Q: Bad +p-|<pen> modifier %s\n", &p[1]);
+ 						error++;
+--- a/src/x2sys/x2sys.c
++++ b/src/x2sys/x2sys.c
+@@ -993,3 +993,3 @@
+ 		if ((in = GMT->current.io.input (GMT, fp, &n_expect, &n_fields)) == NULL || n_fields != ns) {
+-			GMT_Report (GMT->parent, GMT_MSG_ERROR, "x2sys_read_ncfile: Failure while reading file %s at record %d\n", &file[first], j);
++			GMT_Report (GMT->parent, GMT_MSG_ERROR, "x2sys_read_ncfile: Failure while reading file %s at record %llu\n", &file[first], j);
+ 			for (i = 0; i < s->n_out_columns; i++) gmt_M_free (GMT, z[i]);
+@@ -1837,3 +1837,3 @@
+ 				if (gmt_verify_expectations (GMT, GMT_IS_ABSTIME, gmt_scanf (GMT, start[k], GMT_IS_ABSTIME, &P[p].start[k]), start[k])) {
+-					GMT_Report (GMT->parent, GMT_MSG_ERROR, "Header time specification tstart%d (%s) in wrong format [line %" PRIu64 "]\n", (k+1), start[k], rec_no);
++					GMT_Report (GMT->parent, GMT_MSG_ERROR, "Header time specification tstart%llu (%s) in wrong format [line %" PRIu64 "]\n", (k+1), start[k], rec_no);
+ 					return (-GMT_RUNTIME_ERROR);
+@@ -1841,3 +1841,3 @@
+ 				if (gmt_verify_expectations (GMT, GMT_IS_ABSTIME, gmt_scanf (GMT, stop[k], GMT_IS_ABSTIME, &P[p].stop[k]), stop[k])) {
+-					GMT_Report (GMT->parent, GMT_MSG_ERROR, "Header time specification tstop%d (%s) in wrong format [line %" PRIu64 "]\n", (k+1), stop[k], rec_no);
++					GMT_Report (GMT->parent, GMT_MSG_ERROR, "Header time specification tstop%llu (%s) in wrong format [line %" PRIu64 "]\n", (k+1), stop[k], rec_no);
+ 					return (-GMT_RUNTIME_ERROR);
+--- a/src/x2sys/x2sys_solve.c
++++ b/src/x2sys/x2sys_solve.c
+@@ -599,3 +599,3 @@
+ 
+-	GMT_Report (API, GMT_MSG_INFORMATION, "Found %d COE records\n", n_COE);
++	GMT_Report (API, GMT_MSG_INFORMATION, "Found %llu COE records\n", n_COE);
+ 	if (n_COE == 0) {	/* Nothing to solve for: the normal equations would be a 0 x 0 system */
+@@ -821,3 +821,3 @@
+ 		}
+-		GMT_Report (API, GMT_MSG_DEBUG, "COE # %d: Before: %g After: %g\n", k, data[COL_COE][k], e_k);
++		GMT_Report (API, GMT_MSG_DEBUG, "COE # %llu: Before: %g After: %g\n", k, data[COL_COE][k], e_k);
+ 	}
+--- a/src/xyz2grd.c
++++ b/src/xyz2grd.c
+@@ -616,3 +616,3 @@
+ 			nr += fread (&c, sizeof (char), 1, API->object[API->current_item[GMT_IN]]->fp);
+-		GMT_Report (API, GMT_MSG_DEBUG, "Bytes read via -Z: % " PRIuS "\n", nr);
++		GMT_Report (API, GMT_MSG_DEBUG, "Bytes read via -Z: %" PRIuS "\n", nr);
+ 	}

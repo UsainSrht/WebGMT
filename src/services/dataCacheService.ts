@@ -1,53 +1,36 @@
 import { DownloadCancelled, sizeOf, trackedFetch, wasCancelled } from '../workers/trackedFetch'
 
-/** Fetches GSHHG coastline files and bundled datasets on demand from /gmt and caches them in CacheStorage. */
-const CACHE_NAME = 'webgmt-gshhg-v1'
+/** Data files are kept in CacheStorage after the first download. A file never changes under the same cache name, so
+ *  raise the number when one is replaced. */
+const CACHE_NAME = 'webgmt-data-v2'
+const OLD_CACHES = ['webgmt-gshhg-v1']
+for (const name of OLD_CACHES) try { void caches.delete(name).catch(() => {}) } catch { /* no CacheStorage */ }
 
-export interface CoastFile {
-  /** file served under /gmt/data */
-  file: string
-  /** name GMT will look for under share/coast (differs only for the full-resolution substitute) */
-  mountAs: string
+/** What the download indicator calls a file. */
+function label(dir: 'data' | 'remote', name: string): string {
+  if (dir === 'remote') return `Dataset: ${name}`
+  if (name.startsWith('binned_')) return `Coastline data: ${name}`
+  if (name.startsWith('dcw-')) return `Country borders: ${name}`
+  return `GMT data: ${name}`
 }
 
-/** The full-resolution shorelines (binned_GSHHS_f.nc, 30 MiB) exceed Cloudflare Pages' 25 MiB file limit, so
- *  `-Df` is served from the high-resolution data instead. */
-export const FULL_RES_NOTE = 'full-resolution GSHHG (-Df) is not bundled (file larger than the 25 MiB hosting limit); using high resolution (-Dh) shorelines instead'
-
-/** Which coastline files does a `gmt coast` command need? `-D<res>` selects the resolution; automatic (-Da or no
- *  -D) lets GMT choose from the map scale, so all bundled shoreline resolutions are mounted. */
-export function coastFilesFor(args: string[]): { files: CoastFile[]; notes: string[] } {
-  const d = args.find((a) => a.startsWith('-D'))?.slice(2)
-  const letter = d ? d.replace(/\+.*$/, '')[0]?.toLowerCase() : 'a'
-  const notes: string[] = []
-  const files: CoastFile[] = []
-  const add = (file: string, mountAs = file) => { if (!files.some((f) => f.mountAs === mountAs)) files.push({ file, mountAs }) }
-  const resolutions = ['c', 'l', 'i', 'h'].includes(letter ?? '') ? [letter!] : letter === 'f' ? ['f'] : ['c', 'l', 'i', 'h']
-  for (const r of resolutions) {
-    if (r === 'f') { add('binned_GSHHS_h.nc', 'binned_GSHHS_f.nc'); notes.push(FULL_RES_NOTE) }
-    else add(`binned_GSHHS_${r}.nc`)
-    if (args.some((a) => a.startsWith('-N'))) add(`binned_border_${r}.nc`)
-    if (args.some((a) => a.startsWith('-I'))) add(`binned_river_${r}.nc`)
-  }
-  return { files, notes }
-}
-
-/** dir is the folder under /gmt/ the file is served from: 'data' (coastlines) or 'remote' (tutorial data, earth_relief) */
-export async function loadDataFile(name: string, dir: 'data' | 'remote' = 'data'): Promise<ArrayBuffer | null> {
+/** One of our own files, from the cache or /gmt/<dir>/; null when it is not deployed. A download the user cancelled
+ *  rejects with DownloadCancelled. */
+export async function loadDataFile(name: string, dir: 'data' | 'remote' = 'data'): Promise<Uint8Array | null> {
   const url = `/gmt/${dir}/${name}`
   try {
-  let cache: Cache | null = null
-  try { cache = await caches.open(CACHE_NAME) } catch { /* CacheStorage can be unavailable (private mode, blocked storage) */ }
-  const hit = cache ? await cache.match(url) : undefined
-  if (hit) return await hit.arrayBuffer() // already downloaded earlier: no progress to show
-  // The page shows this download (size, speed, cancel); a cancelled download rejects with DownloadCancelled.
-  const res = await trackedFetch(url, `${dir === 'data' ? 'Coastline data' : 'Dataset'}: ${name}`, url, await sizeOf(`${dir}/${name}`))
-  if (!res) return null
-  if (cache) { try { await cache.put(url, res.clone()) } catch { /* caching is best effort */ } }
-  return await res.arrayBuffer()
+    let cache: Cache | null = null
+    try { cache = await caches.open(CACHE_NAME) } catch { /* CacheStorage can be unavailable (private mode, blocked storage) */ }
+    const hit = cache ? await cache.match(url) : undefined
+    if (hit) return new Uint8Array(await hit.arrayBuffer()) // already downloaded earlier: no progress to show
+    const res = await trackedFetch(url, label(dir, name), url, await sizeOf(`${dir}/${name}`))
+    if (!res) return null
+    const data = new Uint8Array(await res.arrayBuffer())
+    if (cache) { try { await cache.put(url, new Response(data)) } catch { /* caching is best effort */ } }
+    return data
   } catch (e) {
-    if (e instanceof DownloadCancelled) throw e // the user cancelled: stop the run
+    if (e instanceof DownloadCancelled) throw e
     if (wasCancelled(url)) throw new DownloadCancelled(name)
-    return null // not deployed / network error: reported by the caller
+    return null // network error: reported by the caller
   }
 }

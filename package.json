@@ -5,7 +5,10 @@
   "license": "MIT",
   "author": "UsainSrht (https://github.com/UsainSrht)",
   "homepage": "https://github.com/UsainSrht/WebGMT",
-  "repository": { "type": "git", "url": "git+https://github.com/UsainSrht/WebGMT.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UsainSrht/WebGMT.git"
+  },
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -15,6 +18,8 @@
     "preview": "vite preview",
     "verify:dist": "node scripts/verify-dist.mjs",
     "test": "node scripts/test.mjs",
+    "test:engine": "node scripts/test.mjs engine",
+    "test:browser": "node tests/browser.mjs",
     "test:parse": "node scripts/test-parse.mjs",
     "bench": "node bench/native/run.mjs && node bench/web/run.mjs && node bench/compare.mjs",
     "bench:native": "node bench/native/run.mjs",
@@ -28,7 +33,10 @@
     "dexie": "^4.0.10",
     "dexie-react-hooks": "^1.1.7",
     "fflate": "^0.8.2",
+    "gifenc": "^1.0.3",
     "lucide-react": "^0.468.0",
+    "mathjax-full": "^3.2.2",
+    "mediabunny": "^1.66.8",
     "monaco-editor": "^0.52.2",
     "qrcode-generator": "^1.4.4",
     "react": "^19.0.0",

@@ -8,77 +8,79 @@ A serverless, client-side IDE for [GMT](https://www.generic-mapping-tools.org/) 
 npm install
 npm run dev          # http://localhost:5173
 npm run build        # -> dist/
-npm run verify:dist  # checks dist/ and the COOP/COEP headers file
+npm run verify:dist  # checks dist/, COOP/COEP headers, 25 MiB limit, and Pages Function
 ```
 
 ## Engines
 
 | Engine | When | What it does |
 |---|---|---|
-| **GMT Wasm** (deployed) | `public/gmt/gmt.js` + `gmt.wasm` exist | Real GMT 6.6.0 with real GSHHG coastlines (crude to high resolution, plus borders and rivers). Output is PostScript, converted to SVG in the browser by `src/workers/psInterpreter.ts` |
+| **GMT Wasm** (deployed) | `public/gmt/gmt.js` + `gmt.wasm` exist | Real GMT 6.6.0 with all **98 core modules** and all **59 official supplements** (`seis`, `geodesy`, `windbarbs`, `potential`, `spotter`, `mgd77`, `x2sys`, `segy`, `gsfml`, `gshhg`, `img`), full GSHHG coastlines (crude to full resolution `-Df`, borders and rivers), DCW country/state borders, PROJ `proj.db`, OpenJPEG 2.5.3, and GDAL (GeoTIFF, Shapefile, PNG, JPEG, GIF, OGR_GMT, OGR_CSV, JP2OpenJPEG, netCDF). Output is PostScript, converted to SVG in the browser by `src/workers/psInterpreter.ts` |
 | **Mock** (fallback) | no Wasm build present | Draws SVG directly for a **subset** of GMT (`basemap`, `coast` with crude hand-made outlines, `plot`, `text`, `makecpt`, `colorbar`, `contour`). It is not GMT and its output differs |
 
-Verified on the Wasm engine: the three bundled examples, all 19 figures of the official GMT tutorial (see [docs/TUTORIAL-RESULTS.md](docs/TUTORIAL-RESULTS.md)), and ten real course scripts (time and log axes, text/fonts/equations, 3-D perspective plots, nine map projections, filled contours, `grdimage`/`grdview`, profiles with `gmt project`/`grdtrack`) compared against real GMT output, locally and on the deployed site. Not verified: other modules, very large inputs, non-Chromium browsers.
+How the Wasm build works:
+- **All 157 modules run in the browser**: GMT's own `gmt end`, `psconvert`, `movie`, `batch`, and LaTeX paths execute without rewriting script formats. Under cross-origin isolation (`public/_headers`), the worker blocks synchronously on the main thread via `SharedArrayBuffer` + `Atomics.wait` (`src/workers/blocking.ts`) for capabilities only the page provides: canvas rasterization, image decoding, video encoding (`mediabunny` + WebCodecs MP4/WebM, `gifenc` GIF), WebAudio duration/stretching, MathJax LaTeX typesetting, and downloads with progress and cancellation (`src/services/pageServices.ts`).
+- **Browser stand-ins (`src/workers/host.ts`)**: `gs`, `gm`, `convert`, `ffmpeg`, `ffprobe`, `latex`, and `dvips` are handled directly inside the runtime; `ogr2ogr` and `gdal_translate` run in-engine through GDAL (`_webgmt_gdal`).
+- **Figures on demand**: at top-level `gmt end` (or one-line `-png map` commands), the runtime runs with Ghostscript idle, catches the raw PostScript (`gmt_N.ps-`) for fast SVG display, and saves session state. If a later command or VFS access reads a materialized product (e.g. `gmt image map.png`), `gmt end` is re-run for real to write it.
+- **Exact binary & Latin-1 stdout**: stdout and stderr are captured as raw bytes, so classic-mode PostScript degree signs (`°`) and binary output (`-bo`) are preserved unchanged.
+- **Reading text tables is as fast as native**: the engine links a fast, exact number parser in place of Emscripten's slow `strtod` / `sscanf("%lf")` (`docker/fast_strtod.c`, [docs/ENGINE-PERFORMANCE.md](docs/ENGINE-PERFORMANCE.md)).
+- **Lazy data files (`public/gmt/data/`)**: mounted as MEMFS nodes whose contents are downloaded on first read and cached (~103 MB total): GSHHG shorelines (`binned_GSHHS_f.nc` split into `.part0` and `.part1` to stay under the 25 MiB limit), borders and rivers, DCW (`dcw-gmt.nc` + 3 text tables), PROJ `proj.db`, CM4 geomagnetic tables (`umdl.CM4`, `Dst_all.wdc`), `carter.d`, and `spotter` plate rotation files.
+- **`psInterpreter.ts`** renders GMT's PostScript to SVG: paths, real font metrics, clipping, images, `imagemask`, `-Gp` patterns (`makepattern`/`setpattern`), transparency and blend modes (`-t`), CMYK, ASCII85 strings (`<~...~>`), landscape rotation, clip-aware tight bounding boxes, and fixed page mode for `psconvert`.
 
-Known limits of the Wasm build:
-- **No Ghostscript**, so `psconvert` fails. Modern-mode `gmt end` therefore reports a psconvert error, which the worker hides; it then reads GMT's raw figure file (`gmt_N.ps-`) from the session directory and renders it itself, cropping to the painted content. Every `gmt begin … gmt end` block becomes its own figure.
-- `gmt begin name png` is rewritten to `ps`.
-- **Reading text tables is as fast as native**: the engine links a fast, exact number parser in place of Emscripten's slow `strtod` / `sscanf("%lf")` (`docker/fast_strtod.c`, [docs/ENGINE-PERFORMANCE.md](docs/ENGINE-PERFORMANCE.md)). Number crunching without SIMD is up to about 1.2x slower than native.
-- **No network**: libcurl is linked only because GMT 6.6 requires it to compile and is stubbed to fail instantly. `@name` files cannot come from the GMT data server (a browser may not fetch it: no CORS headers), so they are served from `public/gmt/remote/` (see "Remote data" below); GSHHG shorelines are bundled too (`public/gmt/data`: crude, low, intermediate, high, plus borders and rivers). Full resolution (`-Df`, 30 MiB) exceeds the Pages file limit and is served from the high-resolution file with a note.
-- The `supplements` plugin (`mgd77`, `gshhg`, `img`, …) is not built, and the share data for `mgd77`/`spotter`/`x2sys` is trimmed to keep `gmt.wasm` under Cloudflare Pages' 25 MiB file limit (currently ~17 MB).
-- `psInterpreter.ts` is our own PostScript-to-SVG interpreter for GMT's output (paths, text with real font metrics, clipping, images, landscape rotation). Not handled: `-Gp` pattern fills, `imagemask`. Unknown operators are reported in the console and skipped.
-- PDF export embeds a raster image; it is not vector.
+Known remaining limits:
+- **Single-threaded, no LAPACK**: `ENABLE_OPENMP=OFF`, so wide filters on large grids and very large `greenspline`/`gpsgridder` problems run on one thread without LAPACK.
+- **PDF export is raster**: `psconvert -Tf` and the viewer's PDF export embed a raster image (up to 300 DPI) rather than vector PDF.
+- **Without `SharedArrayBuffer`** (missing COOP/COEP headers or older browsers), synchronous XHR fallback still loads data files without progress UI, but raster, video, and LaTeX stand-ins are unavailable.
+- **No direct browser access to external non-CORS servers**: non-GMT URLs are fetched directly and require CORS; GMT server datasets go through `/gmt-server/`.
 
 ## Remote data
 
-`@name` arguments are rewritten (`src/services/remoteData.ts`) to bundled copies in `public/gmt/remote/`, fetched on demand and cached: the tutorial files (`@tut_data.txt`, `@tut_quakes.ngdc`, `@tut_ship.xyz`, `@tut_bathy.nc`, `@tut_relief.nc`, `@otemp.anal1deg.nc`) and the global `@earth_relief_01d`, `30m`, `10m` and `05m` grids (SRTM15+ v2.7, pixel registered; the 05m file was converted from the server's JPEG 2000 tiles with GDAL). The 30 arc-second tutorial region (-108/-103/35/40) is bundled as a subset. Any other `@earth_relief_*` resolution falls back to the 10m grid with a note in the console. About 33 MB of data in total; none of it is loaded until a script uses it.
+GMT's native `@name` resolution runs unchanged inside the engine. Bundled files in `public/gmt/remote/` (~44 MB total, fetched lazily and cached) are served locally first:
+- server index files (`gmt_data_server.txt`, `gmt_hash_server.txt`);
+- tutorial datasets (`tut_data.txt`, `tut_quakes.ngdc`, `tut_ship.xyz`, `tut_bathy.nc`, `tut_relief.nc`, `otemp.anal1deg.nc`);
+- global relief grids (`earth_relief_01d`, `30m`, `10m` in both `_p` and `_g`, `earth_relief_05m_p.grd`) and two `05m` JPEG 2000 tiles (`S90W180.earth_relief_05m_p.jp2`, `S90E000.earth_relief_05m_p.jp2`).
 
-**Data WebGMT does not have.** GMT's data server cannot be used from a browser (it sends no CORS headers), and the finer datasets are JPEG 2000 tiles of many GB. When a script asks for one, the console prints `[HINT]` lines that say what to do, with the script's own `-R` filled in:
-
-- a server dataset in one file (`@earth_relief_06m`, `@earth_geoid_10m`, ...): download the `.grd` from the link in the hint, drag it into the file explorer next to the script, and use its file name instead of `@name`;
-- a tiled dataset (`@earth_relief_01m`, `@earth_relief_30s` outside the tutorial region, ...): on a computer with GMT run `gmt grdcut @earth_relief_01m -R... -Gregion.nc`, drag `region.nc` into the file explorer and use it instead of `@name`;
-- a file of the server's cache (`@topo.8.4.img`, `@earth_age.cpt`, ...): download it from `https://oceania.generic-mapping-tools.org/cache/`, add it to the project and drop the `@`.
-
-Where a coarser bundled grid can stand in (`@earth_relief_*`), the script still runs on it, with a `[NOTE]` saying so. The list of cache files is in `src/services/serverCacheFiles.ts`.
+Any other GMT server file or tile (e.g. `@earth_relief_01m`, `@earth_day`, `@hotspots.txt`) is fetched on demand through the Cloudflare Pages Function proxy `functions/gmt-server/[[path]].ts` (allow-listed to GMT server paths via `isServerPath` in `src/services/remoteData.ts`, cached at Cloudflare's edge, and mirrored by Vite's dev proxy in `vite.config.ts`). If the proxy or server cannot be reached, `[HINT]` lines explain how to download or cut the file locally and drop it into the file explorer.
 
 ## Rebuilding the Wasm engine
 
 ```bash
 docker build -f docker/Dockerfile.wasm -t webgmt-wasm docker      # ~30+ min cold, cached afterwards
 id=$(docker create webgmt-wasm) && docker cp "$id":/out ./wasm-out && docker rm "$id"
-cp wasm-out/gmt.js wasm-out/gmt.wasm public/gmt/ && cp wasm-out/data/*.nc public/gmt/data/
+cp wasm-out/gmt.js wasm-out/gmt.wasm public/gmt/ && cp wasm-out/data/* public/gmt/data/
+node scripts/gen-manifest.mjs
 ```
 
-Needs Docker with ~8 GB RAM available to the VM; every parallel build step is capped at `-j4` because unlimited `-j` exhausted memory and hung Docker Desktop. The pipeline cross-compiles zlib, PCRE2, HDF5, netCDF-C, sqlite3, PROJ, GDAL (nearly all drivers off), libcurl and GMT, then links `libgmt.a` with `docker/gmt_wasm_wrapper.c`. Non-obvious fixes baked in (see comments in the files): GMT's CMake module path patch, wasm32 `SIZEOF_*` defines, `NO_SIGHANDLER`, a table-backed `dlopen`/`dlsym` (GMT finds its modules by symbol name), an 8 MB stack (the 64 KB default corrupts the heap), data embedded at the compiled-in `/gmt-install/share`, and linking static `.a` files explicitly so `libz.so` is not picked up.
+Needs Docker with ~8 GB RAM available to the VM; parallel build steps are capped at `-j4`. The pipeline cross-compiles zlib, PCRE2, HDF5, netCDF-C, sqlite3, PROJ (`-fwasm-exceptions`), OpenJPEG 2.5.3, GDAL (`-fwasm-exceptions`, PNG/JPEG/GIF/OGR_GMT/OGR_CSV/JP2OpenJPEG/netCDF), GMT 6.6.0 (with `docker/gmt-webgmt.patch` and `docker/gmt-formats.patch`), and all 59 supplements (`docker/build_supplements.sh`), then links them with `docker/gmt_wasm_wrapper.c`, `docker/fast_strtod.c`, and `docker/webgmt_host.cpp`. See [docs/COMPILING-GMT-TO-WASM.md](docs/COMPILING-GMT-TO-WASM.md).
 
 ## Features
 
 - Monaco with a `gmt` language (highlighting, module/flag completion, heredocs, `$VAR`), diagnostics from stderr via `errorParser.ts`
-- **File explorer** (left panel): one project tree for scripts and data, stored in IndexedDB (`nodes` + `blobs` tables; `history` kept). Create files and folders, rename (F2 or context menu), delete (Del), download (a file as it is stored, a folder as a .zip), and move items by drag and drop (a floating chip follows the cursor, the target folder is highlighted, folders auto-open when hovered). Files and whole folders can be dropped from the desktop onto any folder, or added with the "Drop files or click to upload" box, which stays at the bottom of the tree. Databases from versions before 1.0.0 are migrated automatically (scripts become `<title>.sh`, data files keep their names).
-- **Editor tabs** like VS Code (dirty dot, middle-click to close, tabs restored on reload). Any text file opens in the editor: `.sh`/`.bash`/`.zsh`/`.ksh` (or an extensionless file with a shell shebang) are GMT scripts with GMT highlighting; `.dat`, `.txt`, `.csv` and other text files are plain text (`.json`, `.md`, `.xml` and friends get their own highlighting). Images (png, jpg, gif, webp, svg, bmp, ico, avif) open as a preview, binary files (netCDF grids etc.) open with a "binary file, contents not readable" notice and their size. Split editor is planned, not implemented.
-- **Running**: Run saves the script in the active tab and executes it (only for scripts). It runs as if started from its own folder, so `gmt plot data/pts.dat` and `../shared/x.dat` resolve like they would in a terminal, and unsaved edits in other open tabs are used. Files a script writes (`cat > x.csv`) exist only during the run.
-- **Loading**: the page itself is about 1 MB (editor and file tree appear immediately). About two seconds later the GMT engine (`gmt.wasm`, 17 MB raw, a few MB compressed) is downloaded and compiled in the background (skipped when the browser asks to save data), so the first Run does not wait for it. Coastlines and `@name` data are downloaded only when a script needs them and are then cached.
-- **Phones and tablets**: from 1200 px wide up the desktop layout (explorer | editor and console | map) is unchanged. Narrower windows, tablets and phones get a compact layout with a navigation bar: *Files*, *Editor* (with the console below) and *Map*, one at a time; from 768 px wide the editor and the map share the screen (*Code & map*). A phone held sideways moves the navigation to a left rail to save height. After a Run the map opens (or the console, if something failed). Touch screens get what the mouse has: a "⋮" button on every file for the right-click menu (rename, delete, download), bigger tap targets, pinch-to-zoom and one-finger pan on the map. The desktop view does not change (checked by pixel comparison against the previous build). Not available on touch: moving files by drag and drop (use Upload / New / Rename).
-- **Download indicator** (header): one bar with the average progress of the active downloads; hover it (or focus / tap) for each download with `loaded / total`, estimated time left and a cancel button. Cancelling a download that a Run is waiting for ends that run with an error; the next Run tries again. Sizes come from `public/gmt/manifest.json`, written by `scripts/gen-manifest.mjs` before `dev` and `build` (Brotli-compressed transfers only report the encoded length).
-- **Version and credits**: the version lives in `package.json` (`1.0.0`), is injected at build time as `__APP_VERSION__` (`src/lib/version.ts`) and shown in the panel footer together with links to the GMT repository and this repository, the author, and the license dialog.
-- **Scripts run as shell scripts** (`src/lib/shell.ts`), not just lists of `gmt` commands: variables, quotes, `$(...)` and backticks, pipes (`echo "x y t" | gmt text`, `awk ... | gmt plot`), redirects, heredocs, `for ... in ...; do ... done` (nestable), `;`/`&&`/`||`, and bash-like error behaviour (a failing `gmt` command is reported and the script carries on).
-- Built-in commands: `gmt`, `echo`, `printf`, `cat`, `awk` (own implementation: patterns, fields, `printf`, loops, arrays, `-F`/`-v`), `grep`, `date`, `seq`, `qrencode` (writes an EPS QR code that `gmt image` can place), `rm`, `mkdir`, `cd`. `ip a` returns nothing (no network interfaces in a browser). Not supported: `if`/`while`/functions/`$(( ))` (reported, not run).
-- **Several figures per script**: every `gmt begin ... gmt end` block becomes a figure; pick one in the viewer's dropdown.
-- Pan/zoom viewer, vector/raster toggle, export to PNG (300 DPI), SVG, PDF, PostScript (Wasm only), `.sh`
-- PDF export embeds a raster image of the map; it is not vector PDF
-- Light/dark theme, resizable panes, `Ctrl+Enter` run, `Ctrl+S` save
+- **File explorer** (left panel): one project tree for scripts and data, stored in IndexedDB (`nodes` + `blobs` tables; `history` kept). Create files and folders, rename (F2 or context menu), delete (Del), download (a file as stored, a folder as a `.zip`), and move items by drag and drop. Files and folders can be dropped from the desktop or uploaded. Databases from versions before 1.0.0 are migrated automatically.
+- **Editor tabs**: dirty dot, middle-click to close, restored on reload. Text files open in Monaco (`.sh`/`.bash`/`.zsh`/`.ksh` or shell shebangs get GMT highlighting), images and videos (`png`, `jpg`, `gif`, `webp`, `svg`, `mp4`, `webm`, etc.) open as previews, binary files show size and a binary notice.
+- **Running & outputs**: Run saves the active script and executes it from its own folder, using unsaved edits in other open tabs. Files a script creates or changes (up to 300 files, excluding `gmt.history`) are saved back into the project. A **Stop** button terminates the worker and restarts it immediately.
+- **Loading**: the page shell loads immediately, then `gmt.wasm` (~20.6 MB raw / 19.65 MiB, ~6.5 MB compressed) warms up in the background (skipped when `saveData` is on). Data files download lazily when a script first needs them and are cached in CacheStorage.
+- **Phones and tablets**: from 1200 px wide up, the three-column desktop layout is unchanged. Narrower screens get a compact navigation bar (*Files*, *Editor*, *Map*; *Code & map* from 768 px wide), touch menus, larger tap targets, and pinch-to-zoom/pan.
+- **Download indicator** (header): shows combined progress, `loaded / total`, ETA, and cancel buttons for active downloads using exact raw sizes from `public/gmt/manifest.json` (`scripts/gen-manifest.mjs`).
+- **Version and credits**: injected at build time from `package.json` (`src/lib/version.ts`) with links to GMT, WebGMT, author, and the license dialog.
+- **Bash-like script runner** (`src/lib/shell.ts`, `shellParser.ts`, `shellArith.ts`, `shellSed.ts`, `shellBc.ts`, `shellCommands.ts`, `awk.ts`): variables, arrays, quoting, parameter expansion, `$(...)` and backticks, `$((...))`, pipelines, `&&`/`||`/`!`, redirects and heredocs, `if`/`for`/`while`/`until`/`case`, functions, subshells, `source`/`bash`, globbing, `set -e`. Built-ins include `awk`, `sed`, `bc`, `grep`, `sort`, `cut`, `paste`, `tr`, `wc`, `diff`, `head`, `tail`, `uniq`, `ls`, `pwd`, `cp`, `mv`, `rm`, `ln`, `touch`, `mkdir`, `cd`, `cat`, `echo`, `printf`, `date`, `seq`, `gzip`, `gunzip`, `unzip`, `qrencode`, `iconv`, and `open`/`xdg-open` (which prints `gmt docs` links in the console).
+- **Several figures and animations**: every `gmt begin ... gmt end` block, classic `.ps` output, or `.mp4`/`.webm`/`.gif` output appears in the viewer's dropdown with media playback and export.
+- Pan/zoom viewer, vector/raster toggle, export to PNG (300 DPI), SVG, PDF (single-page raster), PostScript, media download, `.sh`.
+- Light/dark theme, resizable panes, `Ctrl+Enter` run, `Ctrl+S` save.
 
 ## Deployment
 
-`public/_headers` sets COOP/COEP (needed for `SharedArrayBuffer`). It also caches hashed `/assets/*` for a year (immutable) and `/gmt/data/*`, `/gmt/remote/*` for a week; `gmt.js`, `gmt.wasm` and `manifest.json` keep revalidating because they must always match each other. A data file that is ever replaced must get a new name. Monaco is bundled locally rather than loaded from a CDN so the app works under `require-corp`. `.github/workflows/deploy-pages.yml` typechecks, builds, verifies and deploys with Wrangler; set the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. Cloudflare Pages has a 25 MiB per-file limit: every GSHHG file fits except full-resolution shorelines (`binned_GSHHS_f.nc`, 30 MiB), which is why `-Df` falls back to high resolution. Files in `public/gmt/data` total about 24 MB and are fetched only when a script needs them (then cached).
+`public/_headers` sets COOP/COEP (`same-origin` / `require-corp`, required for `SharedArrayBuffer`) and caches `/assets/*` (immutable, 1 year) and `/gmt/data/*`, `/gmt/remote/*` (1 week); `gmt.js`, `gmt.wasm`, and `manifest.json` revalidate on every visit. `functions/gmt-server/[[path]].ts` is deployed automatically by Cloudflare Pages alongside `dist/`. `.github/workflows/deploy-pages.yml` runs `typecheck`, `test`, `build`, `verify:dist` (including a 25 MiB per-file check and Pages Function check), and deploys with Wrangler. Configure `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 ## Tests
 
-`npm test` runs `tests/awk.test.ts` (our awk against the system awk, 16 programs), `tests/shell.test.ts` (pipes, heredocs, substitution, loops, error behaviour) and `tests/files.test.ts` (path helpers, text/image/binary detection), `tests/remote.test.ts` (`@name` rewriting) and `tests/ps.test.ts` (PostScript interpreter regressions) and `tests/downloads.test.ts` (progress, speed, ETA, averages). The Wasm engine, renderer and explorer UI have no automated tests in the repository; they were checked by driving headless Chrome and comparing the output with real GMT results.
+- `npm test`: unit tests in `tests/` (`awk`, `bash`, `blocking`, `console`, `downloads`, `files`, `ps`, `remote`, `shell`, `stretch`). Note: `awk` and `bash` compare against system binaries and skip when none are installed.
+- `npm run test:engine`: offline engine tests in `tests/engine/` covering bugs B1–B6 and all **157 GMT modules** (98 core + 59 supplements) against the real `public/gmt/gmt.wasm` in Node.
+- `npm run test:browser`: end-to-end headless Chrome tests (`tests/browser.mjs`) driving the built `dist/` site through Monaco, the Run/Stop buttons, worker IPC, raster/image/PDF outputs, MP4/WebM/GIF movies, LaTeX labels, and bundled relief tiles. Pass `-- --online` to also exercise the `/gmt-server/` proxy against the live GMT data server.
 
 ## Benchmark
 
-`bench/` compares WebGMT with the native GMT 6.6.0 CLI (run in Docker) on the same scripts: `npm run bench`. It is for people who want to measure on their own machine and is kept out of the website: `src/` does not use it, `npm run build` does not build it and `npm run verify:dist` fails if any of it reaches `dist/`. See `bench/README.md`.
+`bench/` compares WebGMT with the native GMT 6.6.0 CLI (run in Docker with supplements enabled) on the same scripts: `npm run bench`. Nothing in `bench/` is imported by `src/` or shipped in `dist/` (`npm run verify:dist` enforces this). See [bench/README.md](bench/README.md).
 
 ## License
 
@@ -86,4 +88,4 @@ WebGMT is MIT licensed (see [LICENSE](LICENSE)), made by [UsainSrht](https://git
 
 ## Not implemented
 
-`pdfjs-dist` and `d3-zoom` from the original spec are not used (CSS transforms and an SVG pipeline instead). The Wasm engine, renderer and explorer UI are not covered by automated tests (see Tests).
+`pdfjs-dist` and `d3-zoom` from the original spec are not used (CSS transforms and an SVG pipeline instead). Vector PDF export, multi-threading (OpenMP), and LAPACK are not included.

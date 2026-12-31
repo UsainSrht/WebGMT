@@ -1,17 +1,23 @@
 import type { Figure, LogEntry, RenderResult, WorkerFile, WorkerRequest, WorkerResponse } from '../types'
+import { serveWorker } from '../workers/blocking'
+import { cancelDownload as cancelHere, setDownloadSink } from '../workers/trackedFetch'
 import { applyDownloadEvent } from './downloadStore'
+import { answerWorker } from './pageServices'
 
 let gmtWorker: Worker | null = null
 let psWorker: Worker | null = null
 let nextId = 1
-const pendingRuns = new Map<number, { onLog: (e: LogEntry) => void; resolve: (r: RenderResult) => void }>()
+const pendingRuns = new Map<number, { onLog: (e: LogEntry) => void; resolve: (r: RenderResult) => void; startedAt: number }>()
 const pendingPs = new Map<number, (r: { svg?: string; warnings?: string[]; error?: string }) => void>()
+
+setDownloadSink(applyDownloadEvent)
 
 function getWorkers() {
   if (!gmtWorker) {
-    gmtWorker = new Worker(new URL('../workers/gmt.worker.ts', import.meta.url), { type: 'module' })
-    gmtWorker.onmessage = async (e: MessageEvent<WorkerResponse>) => {
+    const worker = (gmtWorker = new Worker(new URL('../workers/gmt.worker.ts', import.meta.url), { type: 'module' }))
+    worker.onmessage = async (e: MessageEvent<WorkerResponse>) => {
       const m = e.data
+      if (m.type === 'page-call' || m.type === 'page-read') return serveWorker(m, answerWorker)
       if (m.type === 'download') { const { type: _t, ...ev } = m; return applyDownloadEvent(ev) }
       // id -1 = worker-level message not tied to a run: route to the active run
       const p = pendingRuns.get(m.id) ?? [...pendingRuns.values()][0]
@@ -30,10 +36,11 @@ function getWorkers() {
             ok = false
             p.onLog({ stream: 'stderr', text: `[ERROR]: PostScript rendering of "${f.name}" failed: ${r.error}` })
           }
-        } else if (f.svg) figures.push({ name: f.name, svg: f.svg })
+        } else figures.push(f)
       }
-      p.resolve({ figures, engine: m.engine, durationMs: m.durationMs, ok })
+      p.resolve({ figures, outputs: m.outputs, engine: m.engine, durationMs: m.durationMs, ok })
     }
+    worker.onerror = (e) => endRuns(`[ERROR]: the GMT worker stopped: ${e.message || 'unknown error'}`)
   }
   if (!psWorker) {
     psWorker = new Worker(new URL('../workers/psRenderer.worker.ts', import.meta.url), { type: 'module' })
@@ -59,9 +66,25 @@ export function runScript(script: string, cwd: string, files: WorkerFile[], onLo
   getWorkers()
   const id = nextId++
   return new Promise((resolve) => {
-    pendingRuns.set(id, { onLog, resolve })
+    pendingRuns.set(id, { onLog, resolve, startedAt: performance.now() })
     gmtWorker!.postMessage({ type: 'run', id, script, cwd, files: files.map((f) => ({ name: f.name, data: f.data.slice(0) })) })
   })
+}
+
+/** Ends the runs in progress. GMT cannot be interrupted, so its worker is thrown away and a new one is started. */
+function endRuns(message: string) {
+  gmtWorker?.terminate()
+  gmtWorker = null
+  for (const p of pendingRuns.values()) {
+    p.onLog({ stream: 'stderr', text: message })
+    p.resolve({ figures: [], outputs: [], engine: 'wasm', durationMs: performance.now() - p.startedAt, ok: false })
+  }
+  pendingRuns.clear()
+}
+export function stopRun() {
+  if (!pendingRuns.size) return
+  endRuns('[ERROR]: stopped')
+  warmup()
 }
 
 /** Starts loading the engine in the background so the first Run does not wait for the download. Data files are
@@ -71,7 +94,8 @@ export function warmup() {
   gmtWorker!.postMessage({ type: 'warmup' } satisfies WorkerRequest)
 }
 
-/** Cancels a download shown in the download indicator. */
+/** Cancels a download shown in the download indicator: the engine is loaded by the worker, everything else here. */
 export function cancelDownload(id: string) {
+  cancelHere(id)
   gmtWorker?.postMessage({ type: 'cancel-download', id } satisfies WorkerRequest)
 }

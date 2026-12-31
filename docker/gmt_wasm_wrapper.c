@@ -24,6 +24,9 @@ int execute_gmt_command_ex(const char *module_name, int argc, char **argv, unsig
     int status = (argc == 0) ? GMT_Call_Module(API, module_name, GMT_MODULE_CMD, (void *)"")
                              : GMT_Call_Module(API, module_name, argc, argv);
     GMT_Destroy_Session(API);
+    /* The page reads what a module printed when the call returns: nothing may stay in the C library's buffers. */
+    fflush(stdout);
+    fflush(stderr);
     return status;
 }
 

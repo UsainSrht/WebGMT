@@ -1,9 +1,9 @@
 // Tests for the bash-like script runner, using a recording runtime in place of GMT.
 import { runShell, type ShellRuntime } from '../src/lib/shell'
 
-interface Call { module: string; args: string[]; stdin: string | null; line: number }
+interface Call { module: string; args: string[]; stdin: string | null; line: number; env?: Record<string, string> }
 
-async function run(script: string, files: Record<string, string> = {}) {
+async function run(script: string, files: Record<string, string> = {}, extra: Partial<ShellRuntime> = {}) {
   const store = new Map<string, Uint8Array>(Object.entries(files).map(([k, v]) => [k, new TextEncoder().encode(v)]))
   const calls: Call[] = []
   const logs: string[] = []
@@ -13,12 +13,14 @@ async function run(script: string, files: Record<string, string> = {}) {
       write: (n, d, append) => { const o = store.get(n); store.set(n, append && o ? new Uint8Array([...o, ...d]) : d) },
       remove: (n) => { store.delete(n) },
     },
-    async gmt(module, args, stdin, line) {
-      calls.push({ module, args, stdin: stdin ? new TextDecoder().decode(stdin) : null, line })
-      return { status: args.includes('--fail') ? 72 : 0, stdout: new Uint8Array() }
+    gmt(module, args, stdin, line, opts) {
+      calls.push({ module, args, stdin: stdin ? new TextDecoder().decode(stdin) : null, line, env: opts?.env })
+      if (args.includes('--stderr')) opts?.stderr?.('gmt warning line')
+      return { status: args.includes('--fail') ? 72 : 0, stdout: new Uint8Array(), unread: args.includes('--unread') }
     },
     log: (s, t) => { logs.push(`${s}: ${t}`) },
     now: () => new Date(Date.UTC(2026, 10, 1, 1, 30, 5)),
+    ...extra,
   }
   const r = await runShell(script, rt)
   return { ...r, calls, logs, store }
@@ -85,6 +87,33 @@ const eq = (name: string, got: unknown, want: unknown) => check(name, JSON.strin
 {
   const r = await run(`echo $(echo a b) | cat`)
   check('pipelines inside substitution', r.ok)
+}
+{
+  const r = await run(`export FOO=bar\nBAZ=qux gmt set FONT_ANNOT 10p\ngmt get FONT_ANNOT`)
+  check('exported env reaches gmt opts.env', r.calls[0].env?.FOO === 'bar' && r.calls[1].env?.FOO === 'bar')
+  check('inline assignment reaches gmt opts.env', r.calls[0].env?.BAZ === 'qux' && r.calls[1].env?.BAZ === undefined)
+}
+{
+  const r = await run(`gmt info --stderr 2> err.txt\ngmt info --stderr > both.txt 2>&1`)
+  eq('stderr redirect 2> captures stderr', new TextDecoder().decode(r.store.get('err.txt')), 'gmt warning line\n')
+  eq('stderr redirect 2>&1 merges into stdout', new TextDecoder().decode(r.store.get('both.txt')), 'gmt warning line\n')
+}
+{
+  const seen: string[] = []
+  const r = await run(`mytool a b`, {}, {
+    external(name, args) { seen.push(`${name}:${args.join(',')}`); return { status: 0, stdout: new TextEncoder().encode('ext-out\n') } },
+  })
+  eq('external hook called', seen, ['mytool:a,b'])
+  check('external stdout forwarded', r.logs.includes('stdout: ext-out'))
+}
+{
+  const r = await run(`printf "one\\ntwo\\nthree\\n" > in.txt\nwhile read line; do gmt info --unread "$line"; done < in.txt`)
+  eq('unread stdin preserves remaining lines for while read', r.calls.map((c) => c.args[1]), ['one', 'two', 'three'])
+}
+{
+  const r = await run(`head -c 32 /dev/urandom > rnd.bin\nhead -c 16 /dev/zero > zero.bin`)
+  const rnd = r.store.get('rnd.bin'), zero = r.store.get('zero.bin')
+  check('head -c handles /dev/urandom and /dev/zero', r.ok && rnd?.length === 32 && rnd.some((b) => b !== 0) && zero?.length === 16 && zero.every((b) => b === 0))
 }
 
 console.log(`shell: ${total - failed}/${total} checks passed`)

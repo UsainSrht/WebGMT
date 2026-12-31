@@ -1,13 +1,13 @@
-// Decides how a file is opened: GMT script, plain text (editable), image (preview only) or binary (not readable).
+// Decides how a file is opened: GMT script, plain text (editable), image or video (preview only) or binary (not readable).
 import { extname } from './paths'
 
-export type FileKind = 'text' | 'image' | 'binary'
+export type FileKind = 'text' | 'image' | 'video' | 'binary'
 
 export interface FileInfo {
   kind: FileKind
   /** Monaco language id for text files ("gmt" for scripts) */
   language: string
-  /** MIME type for images */
+  /** MIME type for images and videos */
   mime?: string
   /** binary because it is too large to edit, not because of its content */
   tooLarge?: boolean
@@ -19,6 +19,8 @@ const IMAGES: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp',
   svg: 'image/svg+xml', ico: 'image/x-icon', avif: 'image/avif', apng: 'image/apng',
 }
+
+const VIDEOS: Record<string, string> = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm' }
 
 /** Shell-like extensions are GMT scripts and get GMT syntax highlighting. */
 const SCRIPT = new Set(['sh', 'bash', 'zsh', 'ksh'])
@@ -33,8 +35,8 @@ const TEXT: Record<string, string> = {
 /** Formats that are binary no matter what the first bytes look like (no need to sniff them). */
 const BINARY = new Set([
   'nc', 'grd', 'cdf', 'h5', 'hdf', 'tif', 'tiff', 'zip', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar', 'tar', 'pdf', 'wasm',
-  'bin', 'exe', 'dll', 'so', 'o', 'a', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'mp3', 'mp4', 'wav', 'mov', 'woff',
-  'woff2', 'ttf', 'otf', 'sqlite', 'db',
+  'bin', 'exe', 'dll', 'so', 'o', 'a', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'mp3', 'wav', 'mov', 'woff',
+  'woff2', 'ttf', 'otf', 'sqlite', 'db', 'jp2',
 ])
 
 export function looksLikeText(bytes: Uint8Array): boolean {
@@ -58,6 +60,7 @@ export function looksLikeText(bytes: Uint8Array): boolean {
 export function kindFromName(name: string): FileKind | 'unknown' {
   const ext = extname(name)
   if (IMAGES[ext]) return 'image'
+  if (VIDEOS[ext]) return 'video'
   if (BINARY.has(ext)) return 'binary'
   if (SCRIPT.has(ext) || TEXT[ext]) return 'text'
   return 'unknown'
@@ -68,6 +71,7 @@ export const isScriptName = (name: string) => SCRIPT.has(extname(name))
 export function classify(name: string, bytes: Uint8Array): FileInfo {
   const ext = extname(name)
   if (IMAGES[ext]) return { kind: 'image', language: 'plaintext', mime: IMAGES[ext] }
+  if (VIDEOS[ext]) return { kind: 'video', language: 'plaintext', mime: VIDEOS[ext] }
   if (BINARY.has(ext)) return { kind: 'binary', language: 'plaintext' }
   if (bytes.length > MAX_EDIT_BYTES) return { kind: 'binary', language: 'plaintext', tooLarge: true }
   if (!looksLikeText(bytes)) return { kind: 'binary', language: 'plaintext' }

@@ -1,3 +1,5 @@
+import type { BlockingRequest } from '../workers/blocking'
+
 /** Legacy (v1 database) record, migrated into NodeRecord on upgrade */
 export interface ScriptRecord {
   id?: number
@@ -55,6 +57,9 @@ export interface WorkerFile {
   data: ArrayBuffer
 }
 
+/** A result that is shown as it is: a video, an animated GIF or an image the script made. */
+export interface Media { mime: string; data: ArrayBuffer }
+
 export type WorkerRequest =
   | {
       type: 'run'
@@ -77,24 +82,31 @@ export type DownloadEvent =
 export type WorkerResponse =
   | { type: 'log'; id: number; entry: LogEntry }
   | ({ type: 'download' } & DownloadEvent)
+  /** the worker waits for something only the page can do */
+  | BlockingRequest
   | {
       type: 'result'
       id: number
       ok: boolean
       engine: 'wasm' | 'mock'
-      figures: { name: string; ps?: ArrayBuffer; svg?: string }[]
+      figures: { name: string; ps?: ArrayBuffer; svg?: string; media?: Media }[]
+      /** files the script created or changed (project paths) */
+      outputs: WorkerFile[]
       durationMs: number
     }
 
-/** One finished figure (a gmt begin ... gmt end block) rendered to SVG; ps is the raw GMT PostScript if available. */
+/** One finished figure (a gmt begin ... gmt end block) rendered to SVG; ps is the raw GMT PostScript if available.
+ *  Animations have `media` instead. */
 export interface Figure {
   name: string
-  svg: string
+  svg?: string
   ps?: ArrayBuffer
+  media?: Media
 }
 
 export interface RenderResult {
   figures: Figure[]
+  outputs: WorkerFile[]
   engine: 'wasm' | 'mock'
   durationMs: number
   ok: boolean

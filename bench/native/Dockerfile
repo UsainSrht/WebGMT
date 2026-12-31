@@ -17,8 +17,8 @@ RUN curl -fsSL https://github.com/GenericMappingTools/gshhg-gmt/releases/downloa
 RUN cd gmt-6.6.0 && cmake -B build -G Ninja \
       -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/gmt \
       -DGSHHG_ROOT=/src/gshhg-gmt-2.3.7 -DDCW_ROOT=/src/dcw-gmt-2.2.0 -DCOPY_GSHHG=ON -DCOPY_DCW=ON \
-      -DGMT_ENABLE_OPENMP=OFF -DBUILD_SUPPLEMENTS=OFF -DGMT_USE_OPTIONAL_LIBS=OFF \
- && cmake --build build && cmake --install build
+      -DGMT_ENABLE_OPENMP=OFF -DBUILD_SUPPLEMENTS=ON -DGMT_USE_OPTIONAL_LIBS=OFF \
+ && cmake --build build -j4 && cmake --install build
 
 ENV PATH=/opt/gmt/bin:$PATH
 RUN gmt --version && ls /opt/gmt/share/coast /opt/gmt/share/dcw | head -3 && echo native build OK

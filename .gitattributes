@@ -2,3 +2,9 @@
 *.wasm binary
 *.nc binary
 *.png binary
+*.jpg binary
+# GMT's data files are used byte for byte
+public/gmt/data/* binary
+public/gmt/remote/* binary
+# a build file, not a WebAssembly module
+docker/Dockerfile.wasm -binary text eol=lf diff

@@ -1,13 +1,13 @@
 // npm run bench:web -- [--reps 10] [--warmup 2] [--only name,name] [--chrome <path>] [--headed]
 // Builds the benchmark page, serves it together with the production engine and data from public/gmt, and times the
 // workloads in headless Chrome. Cold start uses a fresh browser profile; "second visit" reloads in the same profile.
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, statSync, createReadStream, mkdtempSync } from 'node:fs'
-import os from 'node:os'
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, createReadStream } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { args, machine } from '../lib.mjs'
+import { openChrome } from '../../scripts/chrome.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const bench = path.resolve(here, '..')
@@ -56,39 +56,11 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
 const base = `http://127.0.0.1:${server.address().port}/`
 
-// ---- headless Chrome over the DevTools protocol
-const chromePath = typeof a.chrome === 'string' ? a.chrome : [
-  process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-  '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-].find((p) => p && existsSync(p))
-if (!chromePath) { console.error('Chrome not found: pass --chrome <path> or set CHROME.'); process.exit(1) }
-const profile = mkdtempSync(path.join(os.tmpdir(), 'webgmt-bench-'))
-const port = 9300 + Math.floor(Math.random() * 600)
-const flags = [a.headed ? null : '--headless=new', '--disable-gpu', '--no-first-run', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--window-size=1200,800', 'about:blank'].filter(Boolean)
-const chrome = spawn(chromePath, flags, { stdio: 'ignore' })
-const cleanup = () => { try { chrome.kill() } catch { /* gone */ } server.close(); try { rmSync(profile, { recursive: true, force: true }) } catch { /* locked */ } }
-process.on('exit', cleanup)
-
-let tabs
-for (let i = 0; i < 60; i++) {
-  await new Promise((r) => setTimeout(r, 500))
-  try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs.some((t) => t.type === 'page')) break } catch { /* not up yet */ }
-}
-if (!tabs) { console.error('could not start Chrome'); process.exit(1) }
-const version = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).Browser
-const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl)
-await new Promise((r) => (ws.onopen = r))
-let id = 0
-const waiting = new Map()
-ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id) } }
-const send = (method, params = {}) => new Promise((res) => { const i = ++id; waiting.set(i, res); ws.send(JSON.stringify({ id: i, method, params })) })
-const ev = async (expr) => {
-  const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })
-  if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400))
-  return r.result?.result?.value
-}
-await send('Runtime.enable')
-await send('Page.enable')
+// ---- headless Chrome
+let browser
+try { browser = await openChrome({ chrome: typeof a.chrome === 'string' ? a.chrome : undefined, headed: !!a.headed }) } catch (e) { console.error(e.message); process.exit(1) }
+const { send, ev, version } = browser
+const cleanup = () => { browser.close(); server.close() }
 const load = async () => {
   await send('Page.navigate', { url: base })
   for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 250)); if (await ev('window.benchReady === true').catch(() => false)) return }
@@ -102,7 +74,7 @@ function browserRss() {
     : spawnSync('ps', ['-A', '-o', 'pid=,ppid=,rss='], { encoding: 'utf8' }).stdout
   const mult = process.platform === 'win32' ? 1 : 1024
   const procs = rows.trim().split('\n').map((l) => l.trim().split(' ').filter(Boolean).map(Number))
-  const ids = new Set([chrome.pid])
+  const ids = new Set([browser.pid])
   for (let grew = true; grew;) { grew = false; for (const [p, pp] of procs) if (ids.has(pp) && !ids.has(p)) { ids.add(p); grew = true } }
   return procs.filter(([p]) => ids.has(p)).reduce((s, [, , m]) => s + (m || 0) * mult, 0)
 }

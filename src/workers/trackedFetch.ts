@@ -1,6 +1,5 @@
-/// <reference lib="webworker" />
-// fetch() with progress reporting and cancellation, for the engine and data downloads made inside the GMT worker.
-// Progress goes to the page through `sink`; the page can cancel by id (see cancelDownload).
+// fetch() with progress reporting and cancellation. The GMT worker uses it for the engine, the page for data files (the
+// worker waits for those). Progress goes to `sink`; downloads are cancelled by id (see cancelDownload).
 import type { DownloadEvent } from '../types'
 
 type Sink = (ev: DownloadEvent) => void
@@ -19,11 +18,9 @@ export const cancelDownload = (id: string) => { const c = controllers.get(id); i
 export const wasCancelled = (id: string) => cancelled.has(id)
 
 /** Raw (decoded) sizes of everything under /gmt, written at build time by scripts/gen-manifest.mjs. */
-let manifest: Promise<Record<string, number>> | null = null
-export function sizeOf(path: string): Promise<number> {
-  manifest ??= fetch('/gmt/manifest.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-  return manifest.then((m) => m[path] ?? 0)
-}
+let sizes: Promise<Record<string, number>> | null = null
+export const manifest = (): Promise<Record<string, number>> => (sizes ??= fetch('/gmt/manifest.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})))
+export const sizeOf = (path: string): Promise<number> => manifest().then((m) => m[path] ?? 0)
 
 /** Starts the download and returns a Response whose body reports progress while it is read, or null when the file is
  *  not deployed (the SPA fallback answers with HTML). Reading the body of a cancelled download throws DownloadCancelled. */

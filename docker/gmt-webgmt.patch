@@ -1,0 +1,103 @@
+--- a/src/gmt_gdalread.c
++++ b/src/gmt_gdalread.c
+@@ -1167,8 +1167,8 @@
+ 		}
+ 
+ 		/* Can't find why but have to multiply by nRGBA otherwise it crashes in win32 builds */
+-		if ((rowVec = gmt_M_memory(GMT, NULL, (nRowsPerBlock * nRGBA) * nBlocks, size_t)) == NULL) return GMT_NOTSET;
+-		if ((colVec = gmt_M_memory(GMT, NULL, (nX[piece]+pad_w[piece]+pad_e[piece]) * nRGBA, size_t)) == NULL) return GMT_NOTSET;	/* For now this will be used only to select BIP ordering */
++		if ((rowVec = gmt_M_memory(GMT, NULL, (nRowsPerBlock * nRGBA) * nBlocks, int64_t)) == NULL) return GMT_NOTSET;
++		if ((colVec = gmt_M_memory(GMT, NULL, (nX[piece]+pad_w[piece]+pad_e[piece]) * nRGBA, int64_t)) == NULL) return GMT_NOTSET;	/* For now this will be used only to select BIP ordering */
+ 		for (i = 0; i < nBands; i++) {
+ 			if (!nReqBands)		/* No band selection, read them sequentially */
+ 				hBand = GDALGetRasterBand(hDataset, i+1);
+--- a/src/gmt_init.c
++++ b/src/gmt_init.c
+@@ -7068,7 +7068,8 @@
+ 	GMT->current.setting.url_size_limit = 0;
+ 	/* GMTCASE_GMT_DATA_UPDATE_INTERVAL */
+ 	GMT->current.setting.refresh_time = 1;
+-	/* GMT_CUSTOM_LIBS (default to none) */
++	/* GMT_CUSTOM_LIBS: the supplements are linked into the engine; this name makes GMT look their modules up */
++	if (GMT->session.CUSTOM_LIBS == NULL) GMT->session.CUSTOM_LIBS = strdup ("/gmt-install/lib/supplements.so");
+ 	/* GMT_EXPORT_TYPE */
+ 	GMT->current.setting.export_type = GMT_DOUBLE;
+ 	/* GMT_EXTRAPOLATE_VAL (NaN) */
+--- a/src/gmt_support.c
++++ b/src/gmt_support.c
+@@ -6668,6 +6668,7 @@
+ }
+ #else	/* Standard UNIX glob use */
+ 	unsigned int pos = 0, k = 0;
++	uint64_t n_found;
+ 	int ret, flags = 0;
+ 	char **p = NULL, item[GMT_LEN256] = {""};
+ 	glob_t results;
+@@ -6693,10 +6694,11 @@
+ 	for (k = 0; k < results.gl_pathc; k++)
+ 		p[k] = strdup (results.gl_pathv[k]);
+ 
++	n_found = results.gl_pathc;	/* globfree may reset the count (musl does) */
+ 	globfree (&results);
+ 
+ 	*list = p;
+-	return (uint64_t)results.gl_pathc;
++	return n_found;
+ }
+ #endif
+ 
+--- a/src/gsfml/mlconverter.c
++++ b/src/gsfml/mlconverter.c
+@@ -289,6 +289,11 @@
+ 		n_read++;
+ 		in = In->data;
+ 
++		if (GMT->current.io.OGR == NULL || GMT->current.io.OGR->tvalue == NULL || GMT->current.io.OGR->n_aspatial < 6 || GMT->current.io.OGR->tvalue[0] == NULL || GMT->current.io.OGR->tvalue[0][0] == '\0' || GMT->current.io.OGR->tvalue[1] == NULL || GMT->current.io.OGR->tvalue[1][0] == '\0') {
++			GMT_Report (API, GMT_MSG_ERROR, "Input has no OGR/GMT aspatial metadata (# @D records) with the chron\n");
++			Return (GMT_RUNTIME_ERROR);
++		}
++
+ 		if (Ctrl->G.active && first) {	/* Write out new OGR file based on the metadata and just echo the data record */
+ 			gmtlib_append_ogr_item (GMT, "AnomalyAge", GMT_DOUBLE, GMT->current.io.OGR);
+ 			gmtlib_write_ogr_header (API->object[API->current_item[GMT_OUT]]->fp, GMT->current.io.OGR);
+--- a/src/psconvert.c
++++ b/src/psconvert.c
+@@ -1762,7 +1762,7 @@
+ 		GMT_Report (API, GMT_MSG_WARNING, "The -N+g or -N+p options do not support the -!\n");
+ 	}
+ 
+-	if (Ctrl->T.device == GS_DEV_SVG && (gsVersion.major > 9 || (gsVersion.major == 9 && gsVersion.minor >= 16))) {
++	if (false) {	/* WebGMT makes the SVG itself, whatever version its Ghostscript stand-in reports */
+ 		GMT_Report (API, GMT_MSG_ERROR, "Your Ghostscript version (%s) no longer supports the SVG device.\n", GSstring);
+ 		GMT_Report (API, GMT_MSG_ERROR, "We recommend converting to PDF and then installing the pdf2svg package.\n");
+ 		Return (GMT_RUNTIME_ERROR);
+--- a/src/psternary.c
++++ b/src/psternary.c
+@@ -440,7 +440,8 @@
+ 			}
+ 		}
+ 	}
+-	gmt_adjust_dataset (GMT, D, D->n_columns-1);	/* Remove all traces of the extra column */
++	if (D->n_columns > GMT_Z)	/* Empty input has no columns to remove */
++		gmt_adjust_dataset (GMT, D, D->n_columns-1);	/* Remove all traces of the extra column */
+ 	gmt_set_dataset_minmax (GMT, D);		/* Update column stats */
+ 
+ 	if (Ctrl->M.active) {	/* Just print the converted data and exit */
+--- a/src/x2sys/x2sys_solve.c
++++ b/src/x2sys/x2sys_solve.c
+@@ -598,6 +598,15 @@
+ 	}
+ 
+ 	GMT_Report (API, GMT_MSG_INFORMATION, "Found %d COE records\n", n_COE);
++	if (n_COE == 0) {	/* Nothing to solve for: the normal equations would be a 0 x 0 system */
++		GMT_Report (API, GMT_MSG_ERROR, "No crossover records found\n");
++		for (i = 0; i < N_COE_PARS; i++) if (active_col[i]) gmt_M_free (GMT, data[i]);
++		gmt_M_free (GMT, data[COL_WW]);
++		for (i = 0; i < 2; i++) gmt_M_free (GMT, ID[i]);
++		gmt_M_free (GMT, trk_list);
++		x2sys_end (GMT, S);
++		Return (GMT_RUNTIME_ERROR);
++	}
+ 	for (i = 0; i < N_COE_PARS; i++) if (active_col[i]) data[i] = gmt_M_memory (GMT, data[i], n_COE, double);
+ 	data[COL_WW] = gmt_M_memory (GMT, data[COL_WW], n_COE, double);
+ 

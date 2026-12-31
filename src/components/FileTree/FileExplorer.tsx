@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ChevronDown, ChevronRight, ChevronsDownUp, File as FileIcon, FileCode, FileImage, FilePlus, FileText, FileUp, Folder,
+  ChevronDown, ChevronRight, ChevronsDownUp, File as FileIcon, FileCode, FileImage, FileVideo, FilePlus, FileText, FileUp, Folder,
   FolderOpen, FolderPlus, MoreVertical,
 } from 'lucide-react'
 import {
@@ -35,6 +35,7 @@ function iconFor(n: TreeNode, open: boolean) {
   if (isScriptName(n.name)) return <FileCode size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
   const k = kindFromName(n.name)
   if (k === 'image') return <FileImage size={15} className="shrink-0 text-violet-500" />
+  if (k === 'video') return <FileVideo size={15} className="shrink-0 text-violet-500" />
   if (k === 'binary') return <FileIcon size={15} className="shrink-0 text-slate-400" />
   return <FileText size={15} className="shrink-0 text-slate-500" />
 }

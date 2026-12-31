@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
-import { runScript, warmup } from './services/gmtBridge'
+import { runScript, stopRun, warmup } from './services/gmtBridge'
 import { parseErrors } from './services/errorParser'
-import { pathOf, readFile, snapshotFiles, writeFile, type TreeNode } from './services/fsService'
+import { ROOT, mkdirp, pathOf, putFile, readFile, snapshotFiles, writeFile, type TreeNode } from './services/fsService'
 import { classify } from './lib/fileTypes'
-import { dirname, relative } from './lib/paths'
+import { basename, dirname, relative } from './lib/paths'
 import { MonacoGmtEditor, disposeModel } from './components/Editor/MonacoGmtEditor'
 import { EditorTabs, type TabInfo } from './components/Editor/EditorTabs'
-import { BinaryNotice, ImagePreview } from './components/Editor/FileViews'
+import { BinaryNotice, MediaPreview } from './components/Editor/FileViews'
 import { MapCanvasViewer } from './components/Viewer/MapCanvasViewer'
 import { ExportModal } from './components/Viewer/ExportModal'
 import { FileExplorer } from './components/FileTree/FileExplorer'
@@ -19,11 +19,12 @@ import { AboutModal } from './components/Layout/AboutModal'
 import { ResponsiveLayout } from './components/Layout/ResponsiveLayout'
 import type { Pane } from './components/Layout/MobileLayout'
 import { COMPACT_QUERY, useMediaQuery } from './lib/useMediaQuery'
-import type { EditorMarker, LogEntry, RenderResult } from './types'
+import type { EditorMarker, LogEntry, RenderResult, WorkerFile } from './types'
 
 type Doc =
   | { kind: 'text'; text: string; saved: string; updatedAt: number }
-  | { kind: 'image'; data: ArrayBuffer; mime: string; updatedAt: number }
+  /** an image or a video */
+  | { kind: 'media'; data: ArrayBuffer; mime: string; updatedAt: number }
   | { kind: 'binary'; size: number; tooLarge?: boolean; updatedAt: number }
 
 const SESSION_KEY = 'webgmt-tabs'
@@ -35,8 +36,21 @@ async function loadDoc(node: TreeNode): Promise<Doc> {
   const data = await readFile(node.id)
   const info = classify(node.name, new Uint8Array(data))
   if (info.kind === 'text') { const text = dec.decode(data); return { kind: 'text', text, saved: text, updatedAt: node.updatedAt } }
-  if (info.kind === 'image') return { kind: 'image', data, mime: info.mime!, updatedAt: node.updatedAt }
+  if (info.kind === 'image' || info.kind === 'video') return { kind: 'media', data, mime: info.mime!, updatedAt: node.updatedAt }
   return { kind: 'binary', size: data.byteLength, tooLarge: info.tooLarge, updatedAt: node.updatedAt }
+}
+
+/** Saves the files a script made into the project, like a terminal would leave them on the disk. */
+async function saveOutputs(outputs: WorkerFile[], onLog: (e: LogEntry) => void) {
+  const saved: string[] = []
+  for (const o of outputs) {
+    try {
+      const dir = dirname(o.name)
+      await putFile(await mkdirp(ROOT, dir ? dir.split('/') : []), basename(o.name), o.data)
+      saved.push(o.name)
+    } catch (e) { onLog({ stream: 'stderr', text: `[WARNING]: ${o.name} was not saved to the project: ${(e as Error).message}` }) }
+  }
+  if (saved.length) onLog({ stream: 'info', text: `Saved to the project: ${saved.slice(0, 8).join(', ')}${saved.length > 8 ? ` and ${saved.length - 8} more` : ''}` })
 }
 
 export default function App() {
@@ -206,8 +220,9 @@ export default function App() {
       const files = await snapshotFiles(overrides)
       const r = await runScript(content, dirname(pathOf(byId, scriptId)), files, onLog)
       ms = r.durationMs
+      await saveOutputs(r.outputs, onLog)
       if (r.figures.length) { setResult(r); setFigIndex(0) }
-      ;(window as unknown as { __webgmtLast?: unknown }).__webgmtLast = r // debug/test hook: lets tests fetch the raw PostScript
+      ;Object.assign(window, { __webgmtLast: r, __webgmtLog: collected }) // for tests (tests/browser.mjs) and debugging
       status = r.ok ? 'ok' : 'error'
       setMarkers({ id: scriptId, list: parseErrors(collected, content.split('\n').length) })
       onLog({ stream: 'info', text: r.ok ? `Done in ${Math.round(ms)} ms` : 'Finished with errors' })
@@ -257,8 +272,8 @@ export default function App() {
         insertRequest={insert}
       />
     )
-  } else if (activeDoc.kind === 'image') {
-    body = <ImagePreview name={activeNode.name} data={activeDoc.data} mime={activeDoc.mime} />
+  } else if (activeDoc.kind === 'media') {
+    body = <MediaPreview name={activeNode.name} data={activeDoc.data} mime={activeDoc.mime} />
   } else {
     body = <BinaryNotice name={activeNode.name} size={activeDoc.size} tooLarge={activeDoc.tooLarge} />
   }
@@ -284,6 +299,7 @@ export default function App() {
               canRun={canRun}
               canSave={activeId != null && isDirty(activeId)}
               onRun={run}
+              onStop={stopRun}
               onSave={() => void save()}
             />
             <div className="min-h-0 flex-1">{body}</div>

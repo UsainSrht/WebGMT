@@ -1,9 +1,9 @@
 /** A compact PostScript interpreter that converts GMT-produced .ps files to SVG.
- *  Supports the operator subset used by GMT's PSL prolog (paths, painting, clipping, dictionaries, control flow,
- *  arrays/strings, matrix ops, text via `show`). Unknown operators are collected in `warnings` and skipped.
- *  Not tested against real GMT output yet (no Wasm build available during development). */
+ *  Supports the operator subset used by GMT's PSL prolog (paths, painting, clipping, patterns, images, transparency,
+ *  dictionaries, control flow, arrays/strings, matrix ops, text via `show`). Unknown operators are collected in
+ *  `warnings` and skipped. */
 
-import { applyFilters, extractImageData, pngEncode, samplesToRgb, toBase64, type ColorSpace } from './psImage'
+import { applyFilters, ascii85Decode, extractImageData, pngEncode, samplesToMask, samplesToRgb, toBase64, type ColorSpace } from './psImage'
 import { glyphBox, isSymbolFont, latinPlus, stringWidth, symbolText } from './psFonts'
 
 type Mat = [number, number, number, number, number, number]
@@ -13,6 +13,7 @@ interface Name { name: string; lit: boolean }
 /** A path segment in SVG coordinates. 'A' is a circular arc: p is its end point, a = [rx, ry, rotation, large-arc, sweep] and
  *  bb the bounding box of the whole circle (so the page crop and stroke padding see the full extent). */
 interface Seg { op: 'M' | 'L' | 'C' | 'Z' | 'A'; p: number[]; a?: number[]; bb?: [number, number, number, number] }
+type Box = [number, number, number, number]
 interface GState {
   ctm: Mat; path: Seg[]; cur: [number, number] | null; start: [number, number] | null
   fill: string; lw: number; cap: number; join: number; dash: number[]; dashPhase: number
@@ -20,6 +21,10 @@ interface GState {
   /** text recorded by charpath; painted as real text when the path is filled/stroked */
   runs: Run[]
   cs: ColorSpace
+  /** opacity of fills and of strokes, and the CSS name of the blend mode (GMT's -t) */
+  alphaF: number; alphaS: number; blend: string
+  /** bounding box of the clip path in SVG coordinates: nothing outside it is visible */
+  clip: Box
 }
 interface Run { text: string; ux: number; uy: number; font: { name: string; size: number }; m: Mat; from: number; to: number }
 
@@ -32,12 +37,15 @@ const mul = (a: Mat, b: Mat): Mat => [
 const apply = (m: Mat, x: number, y: number): [number, number] => [x * m[0] + y * m[2] + m[4], x * m[1] + y * m[3] + m[5]]
 const scaleOf = (m: Mat) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))
 
+const latin = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s }
+const bytesOf = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 255)
+
 function tokenize(src: string): Obj[] {
   const out: Obj[] = []
   const stack: Obj[][] = []
   let cur = out
   const push = (o: Obj) => cur.push(o)
-  const re = /%[^\n\r]*|\(|<[0-9a-fA-F\s]*>|<<|>>|\[|\]|\{|\}|\/?[^\s()<>[\]{}\/%]+|\/(?=[\s(<[{/%])/g
+  const re = /%[^\n\r]*|\(|<~[\s\S]*?~>|<[0-9a-fA-F\s]*>|<<|>>|\[|\]|\{|\}|\/?[^\s()<>[\]{}\/%]+|\/(?=[\s(<[{/%])/g
   let m: RegExpExecArray | null
   while ((m = re.exec(src))) {
     const t = m[0]
@@ -59,6 +67,7 @@ function tokenize(src: string): Obj[] {
     } else if (t === '{') { stack.push(cur); const p: Obj[] = []; cur = p; (p as any).isProc = true }
     else if (t === '}') { const p = cur; cur = stack.pop()!; push({ proc: p } as Proc) }
     else if (t === '[' || t === ']' || t === '<<' || t === '>>') push({ name: t, lit: false } as Name)
+    else if (t.startsWith('<~')) push({ str: latin(ascii85Decode(t.slice(2))) })
     else if (t[0] === '<') { const h = t.slice(1, -1).replace(/\s/g, ''); let s = ''; for (let i = 0; i < h.length; i += 2) s += String.fromCharCode(parseInt(h.substr(i, 2).padEnd(2, '0'), 16)); push({ str: s }) }
     else if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)) push(parseFloat(t))
     else if (/^\d+#[0-9a-zA-Z]+$/.test(t)) { const [b, v] = t.split('#'); push(parseInt(v, +b)) }
@@ -76,12 +85,30 @@ class Quit extends Error {}
 /** Largest distance, in points, between an arc and the straight segments it is drawn with. */
 const ARC_TOLERANCE = 0.02
 
-export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, value: unknown) => void } = {}): { svg: string; warnings: string[] } {
+export interface PsOptions {
+  onDef?: (key: string, value: unknown) => void
+  /** Draw this page (points, origin at the lower left corner) instead of cropping to what was painted. */
+  page?: { w: number; h: number }
+  /** Colour behind the drawing; null leaves it transparent. */
+  background?: string | null
+  /** Do not paint the page colour (PS_PAGE_COLOR), as psconvert does to find the size of a figure. */
+  noPageFill?: boolean
+}
+export interface PsResult {
+  svg: string
+  warnings: string[]
+  /** What was painted (white does not count), in points from the lower left corner of the page; null for an empty page. */
+  bbox: Box | null
+}
+
+export function psToSvg(psBytes: ArrayBuffer, opts: PsOptions = {}): PsResult {
   const src = new TextDecoder('latin1').decode(psBytes)
   const extracted = extractImageData(src)   // inline image data is removed from the stream the tokenizer sees
   const bb = /%%BoundingBox:\s*(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)/.exec(src)
-  const [bx0, by0, bx1, by1] = bb ? bb.slice(1).map(Number) : [0, 0, 612, 792]
+  const [bx0, by0, bx1, by1] = opts.page ? [0, 0, opts.page.w, opts.page.h] : bb ? bb.slice(1).map(Number) : [0, 0, 612, 792]
   const W = Math.max(1, bx1 - bx0), H = Math.max(1, by1 - by0)
+  /** device space (points, y up) to SVG (y down); replaced while a pattern cell is drawn in its own space */
+  let flip: Mat = [1, 0, 0, -1, -bx0, H + by0]
 
   const warnings = new Set<string>()
   const out: string[] = []
@@ -95,21 +122,36 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
   let gs: GState = {
     ctm: [1, 0, 0, 1, 0, 0], path: [], cur: null, start: null, fill: '#000', lw: 1, cap: 0, join: 0,
     dash: [], dashPhase: 0, font: { name: 'Helvetica', size: 10 }, clipDepth: 0, runs: [], cs: { kind: 'rgb' },
+    alphaF: 1, alphaS: 1, blend: '', clip: [-1e5, -1e5, 1e5, 1e5],
   }
   let steps = 0
-  const clipStack: number[] = []
-  // Tight bounds of everything painted (SVG coordinates). GMT's raw figure PostScript carries a full-page
-  // BoundingBox because Ghostscript's bbox pass (psconvert) is not available, so we crop ourselves.
-  const bnd = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
-  const grow = (x: number, y: number, pad = 0) => {
-    if (!isFinite(x) || !isFinite(y) || Math.abs(x) > 1e5 || Math.abs(y) > 1e5) return
-    bnd.x0 = Math.min(bnd.x0, x - pad); bnd.y0 = Math.min(bnd.y0, y - pad)
-    bnd.x1 = Math.max(bnd.x1, x + pad); bnd.y1 = Math.max(bnd.y1, y + pad)
+  const clipStack: { depth: number; clip: Box }[] = []
+  // Tight bounds of everything painted (SVG coordinates): GMT's raw figure PostScript has a full-page BoundingBox.
+  // Like Ghostscript's bbox device, only the visible part (inside the clip path) counts, and white does not.
+  const empty = (): Box => [Infinity, Infinity, -Infinity, -Infinity]
+  const bnd = empty(), white = empty()
+  const isWhite = (c: string) => c === 'rgb(255,255,255)' || c === '#fff'
+  const grow = (x0: number, y0: number, x1: number, y1: number, isPaper = false) => {
+    if (![x0, y0, x1, y1].every(isFinite)) return
+    x0 = Math.max(x0, gs.clip[0]); y0 = Math.max(y0, gs.clip[1]); x1 = Math.min(x1, gs.clip[2]); y1 = Math.min(y1, gs.clip[3])
+    if (x1 < x0 || y1 < y0) return
+    if (x0 <= -1e5 && x1 >= 1e5) return // everything ("clippath fill"): says nothing about the size of the figure
+    const b = isPaper ? white : bnd
+    b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], y0); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y1)
+  }
+  const segBox = (segs: Seg[], pad = 0): Box => {
+    const b = empty()
+    const at = (x: number, y: number) => { b[0] = Math.min(b[0], x - pad); b[1] = Math.min(b[1], y - pad); b[2] = Math.max(b[2], x + pad); b[3] = Math.max(b[3], y + pad) }
+    for (const g of segs) {
+      for (let i = 0; i + 1 < g.p.length; i += 2) at(g.p[i], g.p[i + 1])
+      if (g.bb) { at(g.bb[0], g.bb[1]); at(g.bb[2], g.bb[3]) }
+    }
+    return b
   }
   const MAX_STEPS = 20_000_000
 
   const num = (): number => { const v = ostack.pop(); return typeof v === 'number' ? v : Number(v?.str ?? 0) }
-  const pt = (x: number, y: number) => { const [a, b] = apply(gs.ctm, x, y); return [a - bx0, H - (b - by0)] }
+  const pt = (x: number, y: number) => { const [a, b] = apply(gs.ctm, x, y); return apply(flip, a, b) }
   const lookup = (n: string) => { for (let i = dstack.length - 1; i >= 0; i--) if (dstack[i].has(n)) return dstack[i].get(n) }
   const fmt = (v: number) => Math.round(v * 1000) / 1000 // three decimals (about a thousandth of a point)
   const pathD = (segs: Seg[]) => segs.map((s) => (s.op === 'Z' ? 'Z' : s.op === 'A' ? `A${s.a!.concat(s.p).map(fmt).join(' ')}` : `${s.op}${s.p.map(fmt).join(' ')}`)).join('')
@@ -128,6 +170,11 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
   const userPos = (): [number, number] => (gs.cur ? apply(inv(gs.ctm), gs.cur[0], gs.cur[1]) : [0, 0])
   const inv = (m: Mat): Mat => { const d = m[0] * m[3] - m[1] * m[2] || 1e-12; return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d] }
 
+  // SVG attributes of a paint: colour, opacity and blend mode
+  const blend = () => (gs.blend ? ` style="mix-blend-mode:${gs.blend}"` : '')
+  const fillPaint = () => `fill="${gs.fill}"${gs.alphaF < 1 ? ` fill-opacity="${fmt(gs.alphaF)}"` : ''}`
+  const strokePaint = () => `stroke="${gs.fill}"${gs.alphaS < 1 ? ` stroke-opacity="${fmt(gs.alphaS)}"` : ''}`
+  const opaque = () => gs.alphaF >= 1 && gs.alphaS >= 1 && !gs.blend
   const strokeAttrs = () => {
     const w = Math.max(gs.lw * scaleOf(gs.ctm), 0.25)
     return `stroke-width="${fmt(w)}" stroke-linecap="${['butt', 'round', 'square'][gs.cap] ?? 'butt'}" stroke-linejoin="${['miter', 'round', 'bevel'][gs.join] ?? 'miter'}"${gs.dash.length ? ` stroke-dasharray="${gs.dash.map((d) => fmt(d * scaleOf(gs.ctm))).join(',')}" stroke-dashoffset="${fmt(gs.dashPhase * scaleOf(gs.ctm))}"` : ''}`
@@ -135,8 +182,8 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
   // Consecutive paints are written as few SVG elements as is safe (a plot of 83,000 dots was 83,000 <path>s):
   //  - a fill followed by a stroke of the same path (GMT's filled symbols with an outline) is one element: SVG paints
   //    the fill first and the stroke over it, exactly the order of the two operators;
-  //  - neighbouring paints with identical style are one path with several subpaths. Everything here is opaque, so
-  //    overlaps look the same. Fills only merge when every subpath runs the same way round: with the nonzero rule
+  //  - neighbouring paints with identical style are one path with several subpaths. Only opaque paints are
+  //    merged: there overlaps look the same. Fills only merge when every subpath runs the same way round: with the nonzero rule
   //    two overlapping shapes of opposite direction would cancel and leave a hole. Even-odd fills never merge, and
   //    only paints that follow each other directly do, so the painting order does not change.
   const MERGE_MAX = 2000
@@ -169,17 +216,14 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
     const runs = gs.runs
     const segs = runs.length ? gs.path.filter((_, i) => !runs.some((r) => i >= r.from && i < r.to)) : gs.path
     const pad = mode === 'stroke' ? Math.max(gs.lw * scaleOf(gs.ctm), 0.05) / 2 : 0
-    for (const sg of segs) {
-      for (let i = 0; i + 1 < sg.p.length; i += 2) grow(sg.p[i], sg.p[i + 1], pad)
-      if (sg.bb) { grow(sg.bb[0], sg.bb[1], pad); grow(sg.bb[2], sg.bb[3], pad) }
-    }
+    if (segs.length) grow(...segBox(segs, pad), isWhite(gs.fill))
     if (segs.length) {
       const d = pathD(segs)
-      const fillAttrs = mode === 'stroke' ? '' : `fill="${gs.fill}" fill-rule="${mode === 'eofill' ? 'evenodd' : 'nonzero'}"`
-      const attrs = mode === 'stroke' ? `fill="none" stroke="${gs.fill}" ${strokeAttrs()}` : `${fillAttrs} stroke="none"`
-      const last = rec && out.length - 1 === rec.idx ? rec : null
+      const fillAttrs = mode === 'stroke' ? '' : `${fillPaint()} fill-rule="${mode === 'eofill' ? 'evenodd' : 'nonzero'}"`
+      const attrs = mode === 'stroke' ? `fill="none" ${strokePaint()} ${strokeAttrs()}${blend()}` : `${fillAttrs} stroke="none"${blend()}`
+      const last = rec && out.length - 1 === rec.idx && opaque() && !/opacity=|style=/.test(rec.attrs) ? rec : null
       if (last && mode === 'stroke' && (last.kind === 'fill' || last.kind === 'eofill') && last.ds.length === 1 && last.ds[0] === d) {
-        last.attrs = `${last.fillAttrs} stroke="${gs.fill}" ${strokeAttrs()}`
+        last.attrs = `${last.fillAttrs} ${strokePaint()} ${strokeAttrs()}`
         last.kind = 'both'; last.dirty = true
       } else {
         const sign = mode === 'fill' ? orient(segs) : 0
@@ -194,8 +238,8 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
     }
     for (const r of runs) {
       // text is drawn in user units (the matrix carries the scale), so the outline width is in user units too
-      if (mode === 'stroke') emitText(r.text, r.ux, r.uy, r.font, r.m, `fill="none" stroke="${gs.fill}" stroke-width="${+Math.max(gs.lw, 0.05 / scaleOf(r.m)).toFixed(4)}" stroke-linejoin="round"`)
-      else emitText(r.text, r.ux, r.uy, r.font, r.m, `fill="${gs.fill}"`)
+      if (mode === 'stroke') emitText(r.text, r.ux, r.uy, r.font, r.m, `fill="none" ${strokePaint()} stroke-width="${+Math.max(gs.lw, 0.05 / scaleOf(r.m)).toFixed(4)}" stroke-linejoin="round"`)
+      else emitText(r.text, r.ux, r.uy, r.font, r.m, fillPaint())
     }
     gs.path = []; gs.runs = []
   }
@@ -204,6 +248,8 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
     const id = `k${clipId++}`
     defs.push(`<clipPath id="${id}"><path d="${pathD(gs.path)}" clip-rule="${rule}"/></clipPath>`)
     out.push(`<g clip-path="url(#${id})">`)
+    const b = segBox(gs.path)
+    gs.clip = [Math.max(gs.clip[0], b[0]), Math.max(gs.clip[1], b[1]), Math.min(gs.clip[2], b[2]), Math.min(gs.clip[3], b[3])]
     gs.clipDepth++
   }
   const gsave = () => gsStack.push({ ...gs, ctm: [...gs.ctm] as Mat, path: [...gs.path], dash: [...gs.dash], font: { ...gs.font }, clipDepth: gs.clipDepth, runs: [...gs.runs] })
@@ -216,9 +262,7 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
   const emitText = (str: string, ux: number, uy: number, font: { name: string; size: number }, m: Mat, paintAttrs: string) => {
     // position with the matrix of the text itself (a run painted later may follow a CTM change)
     const [ax, ay] = apply(m, ux, uy)
-    const x = ax - bx0, y = H - (ay - by0)
-    const size = font.size * scaleOf(m)
-    const ang = (Math.atan2(m[1], m[0]) * -180) / Math.PI
+    const [x, y] = apply(flip, ax, ay)
     const f = font.name
     const family = /Times/i.test(f) ? 'Times New Roman, Times, serif' : /Courier/i.test(f) ? 'Courier New, Courier, monospace' : /AvantGarde/i.test(f) ? 'Century Gothic, Avant Garde, Helvetica, sans-serif' : /Bookman/i.test(f) ? 'Bookman Old Style, Bookman, serif' : /NewCentury/i.test(f) ? 'Century Schoolbook, serif' : /Palatino/i.test(f) ? 'Palatino Linotype, Palatino, serif' : /Chancery/i.test(f) ? 'Zapf Chancery, Apple Chancery, Times New Roman, serif' : isSymbolFont(f) ? 'Symbol, Times New Roman, serif' : 'Helvetica, Arial, sans-serif'
     const bold = /Bold|Demi/i.test(f) ? ' font-weight="bold"' : '', ital = /Oblique|Italic/i.test(f) ? ' font-style="italic"' : ''
@@ -228,14 +272,17 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
     // fallback font the browser picks for the PostScript font.
     const adv = stringWidth(f, font.size, str)
     const n6 = (v: number) => +v.toFixed(6)
-    out.push(`<text x="0" y="0" transform="matrix(${n6(m[0])} ${n6(-m[1])} ${n6(-m[2])} ${n6(m[3])} ${fmt(x)} ${fmt(y)})" font-family="${family}" font-size="${n6(font.size)}"${bold}${ital} textLength="${n6(adv)}" lengthAdjust="spacingAndGlyphs" ${paintAttrs} xml:space="preserve">${text}</text>`)
-    // advance along the text direction for the bounds
-    const dx = Math.cos((ang * Math.PI) / -180), dy = Math.sin((ang * Math.PI) / -180)
-    for (const t of [0, 1]) grow(x + dx * adv * scaleOf(m) * t, y - dy * adv * scaleOf(m) * t, size * 0.8)
+    out.push(`<text x="0" y="0" transform="matrix(${n6(m[0])} ${n6(-m[1])} ${n6(-m[2])} ${n6(m[3])} ${fmt(x)} ${fmt(y)})" font-family="${family}" font-size="${n6(font.size)}"${bold}${ital} textLength="${n6(adv)}" lengthAdjust="spacingAndGlyphs" ${paintAttrs} xml:space="preserve"${blend()}>${text}</text>`)
+    const [llx, lly, urx, ury] = glyphBox(f, font.size, str)
+    if (str.trim() !== '') {
+      const c = [[llx, lly], [urx, lly], [llx, ury], [urx, ury]].map(([dx, dy]) => apply(flip, ...apply(m, ux + dx, uy + dy)))
+      const xs = c.map((p) => p[0]), ys = c.map((p) => p[1])
+      grow(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), isWhite(gs.fill))
+    }
   }
   const show = (str: string) => {
     const [ux, uy] = userPos()
-    emitText(str, ux, uy, gs.font, gs.ctm, `fill="${gs.fill}"`)
+    emitText(str, ux, uy, gs.font, gs.ctm, fillPaint())
     gs.cur = dev(ux + stringWidth(gs.font.name, gs.font.size, str), uy)
   }
   const rgb = (r: number, g: number, b: number) => `rgb(${[r, g, b].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)).join(',')})`
@@ -279,6 +326,41 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
       if (i === 0 && !gs.cur) { addSeg('M', x, y); gs.start = dev(x, y) } else addSeg('L', x, y)
       gs.cur = dev(x, y)
     }
+  }
+
+  const patterns = new Map<string, string>()
+  const image = (mask: boolean) => {
+    const op = mask ? 'imagemask' : 'image'
+    const d = ostack.pop()?.dict as Map<string, Obj> | undefined
+    if (!d) { warnings.add(`${op}: unsupported operand form`); return }
+    const w = Number(d.get('Width')), h = Number(d.get('Height')), bpc = mask ? 1 : Number(d.get('BitsPerComponent') ?? 8)
+    let ds = d.get('DataSource')
+    if (isProc(ds)) { exec(ds); ds = ostack.pop() }   // GMT keeps the bitmap of a pattern in a procedure
+    if (isStr(ds)) ds = { filt: { key: -1, data: bytesOf(ds.str), chain: [] } }
+    if (!ds?.filt || (ds.filt.key < 0 && !ds.filt.data) || !w || !h) { warnings.add(`${op}: unsupported data source`); return }
+    let png: Uint8Array
+    try {
+      const data = ds.filt.data ? applyFilters(ds.filt.data, ds.filt.chain) : applyFilters(extracted.images[ds.filt.key] ?? '', ds.filt.chain)
+      const dec = ((d.get('Decode')?.arr as Obj[] | undefined) ?? []).map(Number)
+      if (mask) png = pngEncode(samplesToMask(data, w, h, dec[0] === 1, (gs.fill.startsWith('rgb') ? gs.fill.match(/\d+/g)! : [0, 0, 0]).map(Number)), w, h, 4)
+      else {
+        const key = d.get('MaskColor')
+        const hide = key === undefined ? undefined : ((key.arr as number[] | undefined) ?? [Number(key)])
+        const px = samplesToRgb(data, w, h, bpc, gs.cs, dec.length ? dec : gs.cs.kind === 'indexed' ? [0, (1 << bpc) - 1] : [0, 1, 0, 1, 0, 1, 0, 1], hide)
+        png = pngEncode(px, w, h, hide ? 4 : 3)
+      }
+    } catch (e) { warnings.add(`${op}: ${(e as Error).message}`); return }
+    const im = ((d.get('ImageMatrix')?.arr as Obj[] | undefined) ?? [w, 0, 0, -h, 0, h]).map(Number) as Mat
+    const toDevice = mul(mul(inv(im), gs.ctm), flip)
+    // Hard pixels only when the image is shown at about its own size; scaled up or down it is interpolated, so a
+    // coarse grid (a 1 degree map over 9 inches) does not turn into big squares and a dense one does not alias.
+    const sx = Math.hypot(toDevice[0], toDevice[1]), sy = Math.hypot(toDevice[2], toDevice[3])
+    const native = sx > 0.85 && sx < 1.15 && sy > 0.85 && sy < 1.15
+    const alpha = gs.alphaF < 1 ? ` opacity="${fmt(gs.alphaF)}"` : ''
+    out.push(`<image width="${w}" height="${h}" preserveAspectRatio="none"${native ? ' image-rendering="pixelated"' : ''}${alpha}${blend()} transform="matrix(${toDevice.map((v) => +v.toFixed(6)).join(' ')})" href="data:image/png;base64,${toBase64(png)}"/>`)
+    const c = [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => apply(toDevice, x, y))
+    const xs = c.map((p) => p[0]), ys = c.map((p) => p[1])
+    grow(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))
   }
 
   const ops: Record<string, () => void> = {
@@ -340,6 +422,10 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
     bind: () => {},
     def: () => { const v = ostack.pop(), k = ostack.pop(); dstack[dstack.length - 1].set(k.name ?? k.str, v); opts.onDef?.(k.name ?? k.str, v) },
     load: () => { const k = ostack.pop(); ostack.push(lookup(k.name)) },
+    '.setfillconstantalpha': () => { gs.alphaF = num() },
+    '.setstrokeconstantalpha': () => { gs.alphaS = num() },
+    '.setopacityalpha': () => { gs.alphaF = gs.alphaS = num() },
+    '.setblendmode': () => { const n = ostack.pop()?.name ?? 'Normal'; gs.blend = /^(Normal|Compatible)$/.test(n) ? '' : n.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase() },
     store: () => { const v = ostack.pop(), k = ostack.pop(); for (let i = dstack.length - 1; i >= 0; i--) if (dstack[i].has(k.name)) { dstack[i].set(k.name, v); return } dstack[dstack.length - 1].set(k.name, v) },
     known: () => { const k = ostack.pop(), d = ostack.pop(); ostack.push(d?.dict?.has(k.name ?? k.str)) },
     where: () => { const k = ostack.pop(); const f = dstack.some((d) => d.has(k.name)); if (f) ostack.push({ dict: systemdict }); ostack.push(f) },
@@ -446,7 +532,7 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
     filter: () => {
       const name = ostack.pop(), srcObj = ostack.pop()
       const m = /^@@IMG(\d+)@@$/.exec(srcObj?.str ?? '')
-      ostack.push({ filt: { key: m ? +m[1] : srcObj?.filt?.key ?? -1, chain: [...(srcObj?.filt?.chain ?? []), name?.name ?? name?.str ?? ''] } })
+      ostack.push({ filt: { key: m ? +m[1] : srcObj?.filt?.key ?? -1, data: m ? undefined : srcObj?.str !== undefined ? bytesOf(srcObj.str) : srcObj?.filt?.data, chain: [...(srcObj?.filt?.chain ?? []), name?.name ?? name?.str ?? ''] } })
     },
     setcolorspace: () => {
       const o = ostack.pop()
@@ -455,33 +541,48 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
         const [kind, base, hival, lookup] = o.arr
         if (nm(kind) === 'Indexed') {
           const bytes = Uint8Array.from(Array.from((lookup?.str ?? '') as string, (c) => c.charCodeAt(0) & 255))
-          gs.cs = { kind: 'indexed', base: nm(base) === 'DeviceGray' ? 'gray' : 'rgb', hival: Number(hival) || 0, lookup: bytes }
+          const kind = nm(base) === 'DeviceGray' ? 'gray' : nm(base) === 'DeviceCMYK' ? 'cmyk' : 'rgb'
+          gs.cs = { kind: 'indexed', base: kind, hival: Number(hival) || 0, lookup: bytes }
+          // the colour space starts with its first entry as the current colour: imagemask paints with it
+          const [r, g, b] = samplesToRgb(new Uint8Array(1), 1, 1, 8, gs.cs, [0, 1])
+          gs.fill = rgb(r / 255, g / 255, b / 255)
           return
         }
       }
-      gs.cs = nm(o?.arr?.[0] ?? o) === 'DeviceGray' ? { kind: 'gray' } : { kind: 'rgb' }
+      const kind = nm(o?.arr?.[0] ?? o)
+      gs.cs = kind === 'DeviceGray' ? { kind: 'gray' } : kind === 'DeviceCMYK' ? { kind: 'cmyk' } : { kind: 'rgb' }
+      gs.fill = '#000'
     },
-    image: () => {
-      const d = ostack.pop()?.dict as Map<string, Obj> | undefined
-      if (!d) { warnings.add('image: unsupported operand form'); return }
-      const w = Number(d.get('Width')), h = Number(d.get('Height')), bpc = Number(d.get('BitsPerComponent') ?? 8)
-      const ds = d.get('DataSource')
-      if (!ds?.filt || ds.filt.key < 0 || !w || !h) { warnings.add('image: unsupported data source'); return }
-      let rgb: Uint8Array
-      try {
-        const data = applyFilters(extracted.images[ds.filt.key] ?? '', ds.filt.chain)
-        const dec = ((d.get('Decode')?.arr as Obj[] | undefined) ?? []).map(Number)
-        rgb = samplesToRgb(data, w, h, bpc, gs.cs, dec.length ? dec : gs.cs.kind === 'indexed' ? [0, (1 << bpc) - 1] : [0, 1, 0, 1, 0, 1])
-      } catch (e) { warnings.add(`image: ${(e as Error).message}`); return }
-      const im = ((d.get('ImageMatrix')?.arr as Obj[] | undefined) ?? [w, 0, 0, -h, 0, h]).map(Number) as Mat
-      const toDevice = mul(mul(inv(im), gs.ctm), [1, 0, 0, -1, -bx0, H + by0])
-      const png = toBase64(pngEncode(rgb, w, h))
-      // Hard pixels only when the image is shown at about its own size; scaled up or down it is interpolated, so a
-      // coarse grid (a 1 degree map over 9 inches) does not turn into big squares and a dense one does not alias.
-      const sx = Math.hypot(toDevice[0], toDevice[1]), sy = Math.hypot(toDevice[2], toDevice[3])
-      const native = sx > 0.85 && sx < 1.15 && sy > 0.85 && sy < 1.15
-      out.push(`<image width="${w}" height="${h}" preserveAspectRatio="none"${native ? ' image-rendering="pixelated"' : ''} transform="matrix(${toDevice.map((v) => +v.toFixed(6)).join(' ')})" href="data:image/png;base64,${png}"/>`)
-      for (const [cx, cy] of [[0, 0], [w, 0], [0, h], [w, h]]) { const [gx, gy] = apply(toDevice, cx, cy); grow(gx, gy) }
+    image: () => image(false),
+    imagemask: () => image(true),
+    // The pattern cell is drawn once, in its own space; the SVG pattern repeats it.
+    makepattern: () => {
+      const m = ostack.pop()?.arr as Mat, d = ostack.pop()?.dict as Map<string, Obj>
+      ostack.push({ pattern: { d, m: mul(m, gs.ctm) } })
+    },
+    setpattern: () => {
+      const p = ostack.pop()?.pattern as { d: Map<string, Obj>; m: Mat } | undefined
+      if (!p) { warnings.add('setpattern: not a pattern'); return }
+      const box = (p.d.get('BBox')?.arr as number[] | undefined) ?? [0, 0, 1, 1]
+      const w = Math.abs(Number(p.d.get('XStep') ?? box[2] - box[0])), h = Math.abs(Number(p.d.get('YStep') ?? box[3] - box[1]))
+      const keep = { gs, flip, n: out.length, b: [...bnd], w: [...white], rec }
+      gs = { ...gs, ctm: [1, 0, 0, 1, 0, 0], path: [], runs: [], cur: null, clipDepth: 0, fill: '#000', alphaF: 1, alphaS: 1, blend: '', clip: [-1e5, -1e5, 1e5, 1e5] }
+      flip = [1, 0, 0, 1, 0, 0]
+      ostack.push({ dict: p.d })
+      exec(p.d.get('PaintProc'))
+      while (gs.clipDepth-- > 0) out.push('</g>')
+      const cell = out.splice(keep.n).join('')
+      gs = keep.gs; flip = keep.flip; rec = keep.rec
+      keep.b.forEach((v, i) => { bnd[i] = v }); keep.w.forEach((v, i) => { white[i] = v })
+      const t = mul(p.m, flip).map((v) => +v.toFixed(6)).join(' ')
+      const key = t + cell
+      let id = patterns.get(key)
+      if (!id) {
+        id = `p${patterns.size}`
+        patterns.set(key, id)
+        defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" x="${box[0]}" y="${box[1]}" width="${w}" height="${h}" patternTransform="matrix(${t})">${cell}</pattern>`)
+      }
+      gs.fill = `url(#${id})`
     },
     findfont: () => { const n = ostack.pop(); ostack.push({ font: n.name ?? n.str, size: 1 }) },
     scalefont: () => { const s = num(); const f = ostack.pop(); ostack.push({ ...f, size: f.size * s }) },
@@ -507,8 +608,8 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
       if (!isFinite(x0)) { ostack.push(0, 0, 0, 0); return }
       ostack.push(x0, y0, x1, y1)
     },
-    clipsave: () => { clipStack.push(gs.clipDepth) },
-    cliprestore: () => { const d = clipStack.pop(); if (d !== undefined) { for (let i = gs.clipDepth; i > d; i--) out.push('</g>'); gs.clipDepth = d } },
+    clipsave: () => { clipStack.push({ depth: gs.clipDepth, clip: gs.clip }) },
+    cliprestore: () => { const d = clipStack.pop(); if (d) { for (let i = gs.clipDepth; i > d.depth; i--) out.push('</g>'); gs.clipDepth = d.depth; gs.clip = d.clip } },
     charpath: () => {
       // approximated by the glyph box: enough for GMT's text-size measurements (sw/sh/sd macros)
       ostack.pop()
@@ -532,6 +633,7 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
   class ExitLoop extends Error {}
   for (const k of Object.keys(ops)) systemdict.set(k, { op: k })
   systemdict.set('null', null)
+  if (opts.noPageFill) systemdict.set('PSL_no_pagefill', true)
 
   function exec(o: Obj) {
     if (isProc(o)) { runTokens(o.proc); return }
@@ -563,20 +665,19 @@ export function psToSvg(psBytes: ArrayBuffer, opts: { onDef?: (key: string, valu
   }
   while (gs.clipDepth-- > 0) out.push('</g>')
   for (const r of recs) if (r.dirty) out[r.idx] = `<path d="${r.ds.join('')}" ${r.attrs}/>`
+  const painted = isFinite(bnd[0]) ? bnd : isFinite(white[0]) ? white : null
+  const bbox: Box | null = isFinite(bnd[0]) ? [bnd[0] + bx0, H + by0 - bnd[3], bnd[2] + bx0, H + by0 - bnd[1]] : null
   const M = 10
-  const cropped = isFinite(bnd.x0) && bnd.x1 > bnd.x0 && bnd.y1 > bnd.y0
   // Crop to what was painted. Not clamped to the page: figures (e.g. stacked panels via -Y) can be larger than one page.
-  const vx = cropped ? bnd.x0 - M : 0
-  const vy = cropped ? bnd.y0 - M : 0
-  const vw = cropped ? bnd.x1 + M - vx : W
-  const vh = cropped ? bnd.y1 + M - vy : H
+  const [vx, vy, vw, vh] = opts.page || !painted ? [0, 0, W, H] : [painted[0] - M, painted[1] - M, painted[2] - painted[0] + 2 * M, painted[3] - painted[1] + 2 * M]
   // GMT plots wider than the page in landscape; psconvert -P rotates those back to portrait, so do the same.
-  const landscape = /%%Orientation:\s*Landscape/.test(src)
-  const body = `<rect x="${fmt(vx)}" y="${fmt(vy)}" width="${fmt(vw)}" height="${fmt(vh)}" fill="white"/><defs>${defs.join('')}</defs>${out.join('')}`
+  const landscape = !opts.page && /%%Orientation:\s*Landscape/.test(src)
+  const paper = opts.background === null ? '' : `<rect x="${fmt(vx)}" y="${fmt(vy)}" width="${fmt(vw)}" height="${fmt(vh)}" fill="${opts.background ?? 'white'}"/>`
+  const body = `${paper}<defs>${defs.join('')}</defs>${out.join('')}`
   const svg = landscape
     ? `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${fmt(vh)}" height="${fmt(vw)}" viewBox="0 0 ${fmt(vh)} ${fmt(vw)}"><g transform="translate(${fmt(vh)} 0) rotate(90) translate(${fmt(-vx)} ${fmt(-vy)})">${body}</g></svg>`
     : `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${fmt(vw)}" height="${fmt(vh)}" viewBox="${fmt(vx)} ${fmt(vy)} ${fmt(vw)} ${fmt(vh)}">${body}</svg>`
-  return { svg, warnings: [...warnings] }
+  return { svg, warnings: [...warnings], bbox }
 }

@@ -5,7 +5,7 @@ import notices from '../../../THIRD-PARTY-NOTICES.md?raw'
 import { APP_VERSION, AUTHOR, AUTHOR_URL, GMT_DOCS, GMT_REPO, GMT_VERSION, WEBGMT_REPO } from '../../lib/version'
 
 const LICENSE_FILES: [string, string][] = [
-  ['GMT-LICENSE.txt', 'GMT'], ['LGPL-3.0.txt', 'LGPL-3.0'], ['GPL-3.0.txt', 'GPL-3.0'], ['GDAL-LICENSE.txt', 'GDAL'], ['PROJ-COPYING.txt', 'PROJ'],
+  ['GMT-LICENSE.txt', 'GMT'], ['LGPL-3.0.txt', 'LGPL-3.0'], ['GPL-3.0.txt', 'GPL-3.0'], ['GDAL-LICENSE.txt', 'GDAL'], ['OpenJPEG-LICENSE.txt', 'OpenJPEG'], ['PROJ-COPYING.txt', 'PROJ'],
   ['netCDF-COPYRIGHT.txt', 'netCDF'], ['HDF5-COPYING.txt', 'HDF5'], ['curl-COPYING.txt', 'curl'], ['PCRE2-LICENCE.txt', 'PCRE2'],
   ['zlib-README.txt', 'zlib'], ['Emscripten-LICENSE.txt', 'Emscripten'], ['npm-licenses.txt', 'npm packages'],
 ]
@@ -47,7 +47,7 @@ export function AboutModal({ initial = 'about', onClose }: { initial?: Tab; onCl
               <p>Made by <A href={AUTHOR_URL}>{AUTHOR}</A>. Source code: <A href={WEBGMT_REPO}>WebGMT on GitHub</A>. Released under the MIT License.</p>
               <p>
                 <b>Credit:</b> all of the mapping is done by GMT, created and maintained by Paul Wessel, Walter H. F. Smith, Remko Scharroo, Joaquim Luis,
-                Florian Wobbe, Dongdong Tian, Leonardo Uieda and the GMT team. Coastlines come from the GSHHG database (Wessel &amp; Smith).
+                Florian Wobbe, Dongdong Tian, Leonardo Uieda and the GMT team. Coastlines and country borders come from the GSHHG and DCW databases (Wessel &amp; Smith).
                 Please cite GMT when you publish maps made with it: Wessel et al. (2019), <i>Geochemistry, Geophysics, Geosystems</i>, 20, 5556-5564, doi:10.1029/2019GC008515.
               </p>
               <p>GMT documentation: <A href={GMT_DOCS}>docs.generic-mapping-tools.org</A></p>

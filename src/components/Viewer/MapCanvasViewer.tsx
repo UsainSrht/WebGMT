@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Image as ImageIcon, Spline } from 'lucide-react'
 import { rasterize, svgSize } from '../../lib/exporters'
+import { MediaPreview } from '../Editor/FileViews'
 import { ZoomControls } from './ZoomControls'
 import type { RenderResult } from '../../types'
 
@@ -90,7 +91,7 @@ export function MapCanvasViewer({ result, index, onIndex, running, onExport }: P
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
-        <div className="flex overflow-hidden rounded border border-slate-300 dark:border-slate-600">
+        <div className={`flex overflow-hidden rounded border border-slate-300 dark:border-slate-600 ${fig?.media ? 'invisible' : ''}`}>
           {(['vector', 'raster'] as const).map((m) => (
             <button key={m} onClick={() => setMode(m)} className={`flex items-center gap-1 px-2 py-1 ${mode === m ? 'bg-blue-600 text-white' : 'hover:bg-slate-200 dark:hover:bg-slate-700'}`}>
               {m === 'vector' ? <Spline size={12} /> : <ImageIcon size={12} />} {m === 'vector' ? 'Vector' : 'Raster'}
@@ -108,7 +109,7 @@ export function MapCanvasViewer({ result, index, onIndex, running, onExport }: P
           </select>
         )}
         <span className="flex-1 truncate text-slate-500">
-          {cm ? `${cm.w.toFixed(1)} × ${cm.h.toFixed(1)} cm · ${Math.round(size!.w)} × ${Math.round(size!.h)} pt` : 'No map yet'}
+          {fig?.media ? fig.name : cm ? `${cm.w.toFixed(1)} × ${cm.h.toFixed(1)} cm · ${Math.round(size!.w)} × ${Math.round(size!.h)} pt` : 'No map yet'}
           {result ? ` · ${result.engine === 'mock' ? 'mock engine' : 'GMT Wasm'} · ${Math.round(result.durationMs)} ms` : ''}
         </span>
         <button onClick={onExport} className="flex items-center gap-1 rounded bg-slate-200 px-2 py-1 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600">
@@ -156,7 +157,12 @@ export function MapCanvasViewer({ result, index, onIndex, running, onExport }: P
         )}
         {!result && !running && <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-500"><span className="[@media(hover:none)]:hidden">Run a script (Ctrl+Enter) to see the map</span><span className="hidden [@media(hover:none)]:inline">Run a script to see the map</span></p>}
         {running && <p className="absolute left-3 top-3 rounded bg-blue-600 px-2 py-1 text-xs text-white">Running…</p>}
-        <ZoomControls scale={view.k} onZoomIn={() => zoomAt(1.25)} onZoomOut={() => zoomAt(0.8)} onFit={() => { touched.current = false; fit() }} />
+        {fig?.media && (
+          <div className="absolute inset-0 cursor-auto touch-auto" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
+            <MediaPreview name={fig.name} data={fig.media.data} mime={fig.media.mime} />
+          </div>
+        )}
+        {!fig?.media && <ZoomControls scale={view.k} onZoomIn={() => zoomAt(1.25)} onZoomOut={() => zoomAt(0.8)} onFit={() => { touched.current = false; fit() }} />}
       </div>
     </div>
   )

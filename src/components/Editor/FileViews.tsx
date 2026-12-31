@@ -16,8 +16,8 @@ export function BinaryNotice({ name, size, tooLarge }: { name: string; size: num
   )
 }
 
-/** Image preview (no editing). The data is turned into an object URL for the lifetime of the view. */
-export function ImagePreview({ name, data, mime }: { name: string; data: ArrayBuffer; mime: string }) {
+/** Image or video preview (no editing). The data is turned into an object URL for the lifetime of the view. */
+export function MediaPreview({ name, data, mime }: { name: string; data: ArrayBuffer; mime: string }) {
   const [url, setUrl] = useState<string | null>(null)
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null)
   const [broken, setBroken] = useState(false)
@@ -32,7 +32,16 @@ export function ImagePreview({ name, data, mime }: { name: string; data: ArrayBu
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-auto p-4 [background:conic-gradient(#e2e8f0_25%,#f8fafc_0_50%,#e2e8f0_0_75%,#f8fafc_0)_0_0/16px_16px] dark:[background:conic-gradient(#1e293b_25%,#0f172a_0_50%,#1e293b_0_75%,#0f172a_0)_0_0/16px_16px]">
-        {url && (
+        {url && mime.startsWith('video/') && (
+          <video
+            src={url}
+            controls loop autoPlay muted
+            onLoadedMetadata={(e) => setDims({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })}
+            onError={() => setBroken(true)}
+            className="mx-auto max-h-full max-w-full object-contain shadow"
+          />
+        )}
+        {url && !mime.startsWith('video/') && (
           <img
             src={url}
             alt={name}

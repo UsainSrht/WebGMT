@@ -1,4 +1,6 @@
 // Benchmark page: drives the real GMT worker (same source as the website) and times it. Not part of the website.
+import { answerWorker } from '../../src/services/pageServices'
+import { serveWorker } from '../../src/workers/blocking'
 import { psToSvg } from '../../src/workers/psInterpreter'
 
 interface Workload { name: string; script: string; data: string[] }
@@ -24,7 +26,8 @@ function newWorker() {
   worker = new Worker(new URL('../../src/workers/gmt.worker.ts', import.meta.url), { type: 'module' })
   worker.onmessage = (e) => {
     const m = e.data
-    if (m.type === 'log' && m.entry.stream === 'stdout') stdout.push(m.entry.text)
+    if (m.type === 'page-call' || m.type === 'page-read') serveWorker(m, answerWorker)   // GMT asks for a data file
+    else if (m.type === 'log' && m.entry.stream === 'stdout') stdout.push(m.entry.text)
     else if (m.type === 'result') pending.get(m.id)?.(m)
   }
   return worker

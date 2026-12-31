@@ -3,7 +3,7 @@ import { psToSvg } from '../src/workers/psInterpreter'
 
 let failed = 0, total = 0
 const check = (name: string, ok: boolean, detail = '') => { total++; if (!ok) { failed++; console.log(`FAIL ${name} ${detail}`) } }
-const render = (ps: string) => { const r = psToSvg(new TextEncoder().encode(`%!PS-Adobe-3.0\n%%BoundingBox: 0 0 200 200\n${ps}`).buffer as ArrayBuffer); return r }
+const render = (ps: string, opts?: Parameters<typeof psToSvg>[1]) => psToSvg(new TextEncoder().encode(`%!PS-Adobe-3.0\n%%BoundingBox: 0 0 200 200\n${ps}`).buffer as ArrayBuffer, opts)
 
 // GMT keeps pens as executable strings: `PSL_path_pen 3 get cvx exec` (contour pens, thick annotated lines)
 {
@@ -86,6 +86,57 @@ const render = (ps: string) => { const r = psToSvg(new TextEncoder().encode(`%!P
   check('outlined symbols are not merged with each other (an outline must stay above its own fill only)', count(two) === 2)
   const other = render(`0 1 0 setrgbcolor ${sq(0)} fill ${sq(30)} 0 setgray stroke`).svg
   check('a stroke of a different path is not combined with the fill', count(other) === 2)
+}
+
+// Transparency and blend mode (GMT's -t)
+{
+  const r = render('1 0 0 setrgbcolor 0.4 .setfillconstantalpha 0.6 .setstrokeconstantalpha /Multiply .setblendmode 0 0 40 40 rectfill 0 0 moveto 40 0 lineto stroke')
+  check('fill-opacity emitted', /fill-opacity="0\.4"/.test(r.svg), r.svg.slice(-240))
+  check('stroke-opacity emitted', /stroke-opacity="0\.6"/.test(r.svg), r.svg.slice(-240))
+  check('blend mode emitted as CSS mix-blend-mode', /mix-blend-mode:multiply/.test(r.svg), r.svg.slice(-240))
+  const r2 = render('0.5 .setopacityalpha /Normal .setblendmode 0 0 20 20 rectfill')
+  check('setopacityalpha sets opacity and Normal clears blend mode', /fill-opacity="0\.5"/.test(r2.svg) && !/mix-blend-mode/.test(r2.svg), r2.svg.slice(-240))
+  check('transparency: no unknown operators', r.warnings.length === 0 && r2.warnings.length === 0, [...r.warnings, ...r2.warnings].join())
+}
+
+// Pattern fills (makepattern + setpattern)
+{
+  const r = render('<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /PaintProc { pop 0 0 5 5 rectfill } >> [1 0 0 1 0 0] makepattern setpattern 0 0 50 50 rectfill')
+  check('pattern defined in <defs>', /<defs><pattern id="p0"/.test(r.svg), r.svg.slice(0, 400))
+  check('pattern fill referenced by url(#p0)', /fill="url\(#p0\)"/.test(r.svg), r.svg.slice(-240))
+  check('pattern: no unknown operators', r.warnings.length === 0, r.warnings.join())
+}
+
+// imagemask (1-bit mask)
+{
+  const r = render('1 0 0 setrgbcolor [10 0 0 10 0 0] concat << /ImageType 1 /Width 2 /Height 2 /BitsPerComponent 1 /Decode [0 1] /ImageMatrix [2 0 0 -2 0 2] /DataSource <a050> >> imagemask')
+  check('imagemask emits an <image> element', /<image[^>]+href="data:image\/png;base64,/.test(r.svg), r.svg.slice(-300))
+  check('imagemask: no unknown operators', r.warnings.length === 0, r.warnings.join())
+}
+
+// ASCII85 literal strings (<~...~>) and CMYK colour (setcmykcolor)
+{
+  const r = render('1 1 0 0 setcmykcolor 0 0 20 20 rectfill')
+  check('setcmykcolor converts cyan+magenta to blue', /fill="rgb\(0,0,255\)"/.test(r.svg), r.svg.slice(-200))
+  // "<~9jqo^~>" decodes to "Man " in ASCII85
+  const a85 = render('/Helvetica findfont 12 scalefont setfont 10 10 moveto <~9jqo^~> show')
+  check('ASCII85 literal string decodes in tokenizer', a85.svg.includes('Man'), a85.svg.slice(-240))
+  check('CMYK and ASCII85: no unknown operators', r.warnings.length === 0 && a85.warnings.length === 0, [...r.warnings, ...a85.warnings].join())
+}
+
+// Clip-aware tight bbox and noPageFill
+{
+  const clipped = render('gsave 10 10 40 30 rectclip newpath 0 0 200 200 rectfill grestore')
+  check('bbox is clamped to clip rect', !!clipped.bbox && clipped.bbox[0] >= 9.9 && clipped.bbox[1] >= 9.9 && clipped.bbox[2] <= 50.1 && clipped.bbox[3] <= 40.1, JSON.stringify(clipped.bbox))
+  const empty = render('1 setgray 0 0 200 200 rectfill', { noPageFill: true })
+  check('white-only page has null bbox', empty.bbox === null, JSON.stringify(empty.bbox))
+}
+
+// Page mode with transparent background
+{
+  const paged = render('0 0 10 10 rectfill', { page: { w: 120, h: 80 }, background: null })
+  check('page mode uses requested width/height', /width="120" height="80" viewBox="0 0 120 80"/.test(paged.svg), paged.svg.slice(0, 200))
+  check('background: null omits white paper rect', !/<rect x="0" y="0" width="120" height="80"/.test(paged.svg), paged.svg.slice(0, 240))
 }
 
 if (failed) { console.error(`${failed}/${total} ps tests failed`); process.exit(1) }

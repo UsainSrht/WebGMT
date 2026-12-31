@@ -18,10 +18,11 @@ interface Props {
   canRun: boolean
   canSave: boolean
   onRun: () => void
+  onStop: () => void
   onSave: () => void
 }
 
-export function EditorTabs({ tabs, activeId, onActivate, onClose, running, canRun, canSave, onRun, onSave }: Props) {
+export function EditorTabs({ tabs, activeId, onActivate, onClose, running, canRun, canSave, onRun, onStop, onSave }: Props) {
   const activeRef = useRef<HTMLDivElement>(null)
   useEffect(() => { activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [activeId])
 
@@ -74,12 +75,12 @@ export function EditorTabs({ tabs, activeId, onActivate, onClose, running, canRu
           <Save size={14} /> <span className="max-sm:hidden">Save</span>
         </button>
         <button
-          onClick={onRun}
-          disabled={running || !canRun}
+          onClick={running ? onStop : onRun}
+          disabled={!running && !canRun}
           className="flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50 [@media(pointer:coarse)]:py-2"
-          title={canRun ? 'Run script (Ctrl/Cmd+Enter)' : 'Open a shell script (.sh) to run it'}
+          title={running ? 'Stop the script' : canRun ? 'Run script (Ctrl/Cmd+Enter)' : 'Open a shell script (.sh) to run it'}
         >
-          {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} Run
+          {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} {running ? 'Stop' : 'Run'}
         </button>
       </div>
     </div>

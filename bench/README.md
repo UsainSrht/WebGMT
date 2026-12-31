@@ -47,7 +47,7 @@ Both sides run the same scripts from `workloads/` on the same input files (`publ
 Details that matter when reading the numbers:
 
 - `npm run bench:check` runs the scripts in `check/` on both sides and compares what they print to 6 significant digits, so a fast wrong answer cannot pass for a result.
-- Native GMT is built from the same 6.6.0 source, with OpenMP off, and runs on one CPU.
+- Native GMT is built from the same 6.6.0 source with supplements enabled (`-DBUILD_SUPPLEMENTS=ON`), OpenMP off, and runs on one CPU.
 - A native script starts one process per `gmt` call (about 35 ms each here, the `noop` row); WebGMT keeps one engine alive.
   Short scripts therefore favour WebGMT. The report has a column with that start-up subtracted for an engine-against-engine view.
 - WebGMT is served from a local server with the website's caching headers, so start-up contains no network time.
@@ -66,5 +66,4 @@ bench/
 ```
 
 To add a workload, put `name.sh` in `workloads/` and an entry in `workloads.json`. Scripts may use the data files in
-`public/gmt/remote/` by file name (for example `earth_relief_05m_p.grd`, `tut_ship.xyz`); coastlines work as usual.
-Avoid `-Df` (full resolution): WebGMT does not ship it.
+`public/gmt/remote/` by file name (for example `earth_relief_05m_p.grd`, `tut_ship.xyz`); coastlines (including `-Df`, full resolution) work as usual.

@@ -36,8 +36,8 @@ export function ExportModal({ result, script, name, onClose }: Props) {
           <button onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
         <ul className="space-y-1.5">
-          {FORMATS.map((f) => {
-            const disabled = f.id === 'ps' ? !result?.ps : f.id !== 'script' && !result?.svg
+          {(result?.media ? [{ id: 'media' as const, label: (result.media.mime.replace(/^.*\//, '').replace(/\+.*/, '')).toUpperCase(), hint: 'As shown' }, ...FORMATS.filter((f) => f.id === 'script')] : FORMATS).map((f) => {
+            const disabled = f.id === 'ps' ? !result?.ps : f.id !== 'script' && f.id !== 'media' && !result?.svg
             return (
               <li key={f.id}>
                 <button
