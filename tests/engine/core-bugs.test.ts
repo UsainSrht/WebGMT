@@ -92,5 +92,17 @@ gmt convert -bi1H -bo1Hw data.b | gmt convert -bi1Hw -bo1H > out.u
     r.stderr)
 }
 
+// Consecutive runs inside nested subfolders on the same runtime (must not hit EBUSY)
+{
+  const s = `gmt begin f png\ngmt basemap -R0/1/0/1 -JX2c -Baf\ngmt end`
+  const r1 = run(rt, s, { 'examples/a.sh': s }, 'examples')
+  const r2 = run(rt, s, { 'examples/a.sh': s }, 'examples')
+  const r3 = run(rt, s, { 'examples/gmt-tutorial/t.sh': s }, 'examples/gmt-tutorial')
+  const r4 = run(rt, s, { 'root.sh': s }, '')
+  check('consecutive subfolder runs succeed without EBUSY',
+    r1.ok && r2.ok && r3.ok && r4.ok,
+    [r1.stderr, r2.stderr, r3.stderr, r4.stderr].filter(Boolean).join(' | '))
+}
+
 console.log(`core-bugs: ${total - failed}/${total} checks passed`)
 if (failed) process.exit(1)

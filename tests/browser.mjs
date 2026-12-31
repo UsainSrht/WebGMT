@@ -60,8 +60,10 @@ let failed = 0
 const say = (ok, name, info = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${info ? `  ${info}` : ''}`) }
 const open = async () => { await send('Page.navigate', { url }); await until(`!!document.querySelector('.monaco-editor .view-lines')`, 30) }
 const HELPERS = `window.px = async (b) => { const m = await createImageBitmap(new Blob([b])); const c = document.createElement('canvas'); c.width = m.width; c.height = m.height; const x = c.getContext('2d'); x.drawImage(m, 0, 0); return { w: m.width, h: m.height, at: (i, j) => [...x.getImageData(i, j, 1, 1).data] } }
-window.project = (script) => new Promise((done, bad) => { const q = indexedDB.open('webgmt'); q.onerror = () => bad(q.error); q.onsuccess = () => { const db = q.result, t = db.transaction(['nodes', 'blobs'], 'readwrite'); const data = new TextEncoder().encode(script).buffer
-  t.objectStore('nodes').clear(); t.objectStore('blobs').clear(); t.objectStore('nodes').put({ id: 1, parentId: 0, name: 'test.sh', kind: 'file', size: data.byteLength, createdAt: 1, updatedAt: Date.now() }); t.objectStore('blobs').put({ id: 1, data })
+window.project = (script, folder) => new Promise((done, bad) => { const q = indexedDB.open('webgmt'); q.onerror = () => bad(q.error); q.onsuccess = () => { const db = q.result, t = db.transaction(['nodes', 'blobs'], 'readwrite'); const data = new TextEncoder().encode(script).buffer
+  t.objectStore('nodes').clear(); t.objectStore('blobs').clear()
+  if (folder) t.objectStore('nodes').put({ id: 2, parentId: 0, name: folder, kind: 'folder', size: 0, createdAt: 1, updatedAt: Date.now() })
+  t.objectStore('nodes').put({ id: 1, parentId: folder ? 2 : 0, name: 'test.sh', kind: 'file', size: data.byteLength, createdAt: 1, updatedAt: Date.now() }); t.objectStore('blobs').put({ id: 1, data })
   t.oncomplete = () => { db.close(); localStorage.removeItem('webgmt-tabs'); done(true) }; t.onerror = () => bad(t.error) } })`
 const button = (label) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '${label}' && !b.disabled)`
 
@@ -87,6 +89,20 @@ try {
         writeFileSync(`${keep}/${c.name}.png`, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64'))
       }
     } catch (e) { say(false, c.name, e.message) }
+  }
+  if (!only || only === 'subfolder') {
+    const t0 = Date.now()
+    await ev(HELPERS); await ev(`project(${JSON.stringify('gmt begin sub png\ngmt basemap -R0/1/0/1 -JX2c -Baf\ngmt end')}, 'examples')`)
+    await open(); await ev(HELPERS)
+    await until(`!!${button('Run')}`)
+    await ev(`delete window.__webgmtLast; ${button('Run')}.click()`)
+    await until('!!window.__webgmtLast', 30); await until(`!!${button('Run')}`)
+    const ok1 = await ev('window.__webgmtLast.ok')
+    await ev(`delete window.__webgmtLast; ${button('Run')}.click()`)
+    await until('!!window.__webgmtLast', 30); await until(`!!${button('Run')}`)
+    const ok2 = await ev('window.__webgmtLast.ok')
+    const log2 = await ev(`window.__webgmtLog.map((l) => l.stream + ' ' + l.text).join('\\n')`)
+    say(ok1 && ok2, 'subfolder (repeated run)', `${Date.now() - t0} ms${ok1 && ok2 ? '' : `\n${log2}`}`)
   }
   if (!only || only === 'stop') {
     await ev(`project(${JSON.stringify('while true; do gmt math -T0/1/1 T = > /dev/null; done')})`)

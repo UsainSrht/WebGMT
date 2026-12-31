@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { formatError } from '../lib/errors'
 import { runShell, type ShellRuntime } from '../lib/shell'
 import { relative, resolveFrom } from '../lib/paths'
 import { PROXY } from '../services/remoteData'
@@ -56,7 +57,7 @@ async function doLoad(): Promise<GmtRuntime | null> {
     ctx.postMessage({
       type: 'log',
       id: -1,
-      entry: { stream: 'info', text: `GMT Wasm unavailable (${(e as Error).message}); using mock engine` },
+      entry: { stream: 'info', text: `GMT Wasm unavailable (${formatError(e)}); using mock engine` },
     } satisfies WorkerResponse)
   }
   return runtime
@@ -106,7 +107,7 @@ async function run(req: Run) {
     post({ ok: r.ok, engine: 'wasm', figures: r.figures, outputs: r.outputs })
   } catch (e) {
     // a cancelled download ends the run
-    log({ stream: 'stderr', text: `[ERROR]: ${(e as Error).message}` })
+    log({ stream: 'stderr', text: `[ERROR]: ${formatError(e)}` })
     post({ ok: false, engine: 'wasm', figures: [], outputs: [] })
   }
 }

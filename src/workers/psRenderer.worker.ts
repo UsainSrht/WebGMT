@@ -1,3 +1,4 @@
+import { formatError } from '../lib/errors'
 import { psToSvg } from './psInterpreter'
 
 const ctx = self as unknown as Worker
@@ -8,6 +9,6 @@ ctx.onmessage = (e: MessageEvent<{ id: number; ps: ArrayBuffer }>) => {
     const { svg, warnings } = psToSvg(ps)
     ctx.postMessage({ id, svg, warnings })
   } catch (err) {
-    ctx.postMessage({ id, error: (err as Error).message })
+    ctx.postMessage({ id, error: formatError(err) })
   }
 }

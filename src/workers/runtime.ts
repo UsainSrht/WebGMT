@@ -4,6 +4,7 @@
  *  Everything here is synchronous. GMT calls other programs with system() and waits for them, and `gmt movie` runs
  *  whole scripts that call GMT again; so the shell, the stand-ins (host.ts) and nested GMT calls run on one stack. */
 
+import { formatError } from '../lib/errors'
 import { basename, dirname } from '../lib/paths'
 import { runShell, toText, type Result, type RunOptions, type ShellRuntime, type Vfs } from '../lib/shell'
 import { serverHint } from '../services/remoteData'
@@ -176,6 +177,8 @@ export class GmtRuntime {
   private rmTree(p: string, keepRoot = false) {
     if (!this.exists(p)) return
     if (!this.isDir(p)) { this.FS.unlink(p); return }
+    const cwd = this.FS.cwd() as string
+    if (cwd === p || cwd.startsWith(p + '/')) this.FS.chdir(keepRoot ? p : '/')
     for (const n of this.names(p)) this.rmTree(`${p}/${n}`)
     if (!keepRoot) this.FS.rmdir(p)
   }
@@ -225,7 +228,7 @@ export class GmtRuntime {
       return r && r.result
     } catch (e) {
       if (e instanceof EngineDead) throw e
-      say(`[ERROR]: ${(e as Error).message}`)
+      say(`[ERROR]: ${formatError(e)}`)
       return { status: 1, stdout: new Uint8Array() }
     }
   }
@@ -237,7 +240,7 @@ export class GmtRuntime {
       return runShell(cmd, this.shellRuntime, { env, onStdout: (b) => { this.top()?.out.push(b.slice()) } }).status
     } catch (e) {
       if (e instanceof EngineDead) throw e
-      this.log({ stream: 'stderr', text: `[ERROR]: ${(e as Error).message}`, line: this.line })
+      this.log({ stream: 'stderr', text: `[ERROR]: ${formatError(e)}`, line: this.line })
       return 1
     } finally {
       this.nested--
@@ -284,7 +287,7 @@ export class GmtRuntime {
       // GMT called exit(): the engine goes on
       if ((err as Error)?.name === 'ExitStatus') return (err as { status: number }).status
       this.dead = true
-      throw err instanceof EngineDead ? err : new EngineDead(`GMT crashed in ${module}: ${(err as Error)?.message ?? err}`)
+      throw err instanceof EngineDead ? err : new EngineDead(`GMT crashed in ${module}: ${formatError(err)}`)
     } finally {
       if (!this.dead) { ptrs.forEach((p) => e._free(p)); e._free(mod); e._free(argv) }
     }
@@ -395,6 +398,7 @@ export class GmtRuntime {
     this.log = (e) => { if (paper || !PAPER_GUESS.test(e.text)) log(e) }
     this.figures = []; this.pending = []; this.frames = []; this.nested = 0; this.stop = null; this.line = undefined
     this.hints.clear()
+    FS.chdir('/')
     for (const d of [WORKSPACE, SESSIONS, '/tmp', `${HOME}/x2sys`]) this.rmTree(d, true)
     const before = new Map<string, Uint8Array>()
     for (const f of req.files) {
@@ -412,7 +416,7 @@ export class GmtRuntime {
       ok = runShell(req.script, this.shellRuntime, { env: { ...BASE_ENV } }).ok
     } catch (e) {
       if ((e as Error).name === 'DownloadCancelled') throw e
-      this.log({ stream: 'stderr', text: `[ERROR]: ${(e as Error).message}` })
+      this.log({ stream: 'stderr', text: `[ERROR]: ${formatError(e)}` })
     }
     if (this.dead) return { ok: false, figures: this.figures, outputs: [], dead: true }
 

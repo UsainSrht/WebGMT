@@ -4,6 +4,7 @@ import { db } from './db'
 import { runScript, stopRun, warmup } from './services/gmtBridge'
 import { parseErrors } from './services/errorParser'
 import { ROOT, mkdirp, pathOf, putFile, readFile, snapshotFiles, writeFile, type TreeNode } from './services/fsService'
+import { formatError } from './lib/errors'
 import { classify } from './lib/fileTypes'
 import { basename, dirname, relative } from './lib/paths'
 import { MonacoGmtEditor, disposeModel } from './components/Editor/MonacoGmtEditor'
@@ -48,7 +49,7 @@ async function saveOutputs(outputs: WorkerFile[], onLog: (e: LogEntry) => void) 
       const dir = dirname(o.name)
       await putFile(await mkdirp(ROOT, dir ? dir.split('/') : []), basename(o.name), o.data)
       saved.push(o.name)
-    } catch (e) { onLog({ stream: 'stderr', text: `[WARNING]: ${o.name} was not saved to the project: ${(e as Error).message}` }) }
+    } catch (e) { onLog({ stream: 'stderr', text: `[WARNING]: ${o.name} was not saved to the project: ${formatError(e)}` }) }
   }
   if (saved.length) onLog({ stream: 'info', text: `Saved to the project: ${saved.slice(0, 8).join(', ')}${saved.length > 8 ? ` and ${saved.length - 8} more` : ''}` })
 }
@@ -229,7 +230,7 @@ export default function App() {
       // compact layout: show the map when there is one, otherwise the console with what went wrong
       if (compact) { if (r.ok && r.figures.length) setPane('map'); else { setPane('editor'); setConsoleCollapsed(false) } }
     } catch (e) {
-      onLog({ stream: 'stderr', text: `[ERROR]: ${(e as Error).message}` })
+      onLog({ stream: 'stderr', text: `[ERROR]: ${formatError(e)}` })
       if (compact) { setPane('editor'); setConsoleCollapsed(false) }
     }
     await db.history.add({ scriptId, executedAt: Date.now(), status, executionTimeMs: ms })

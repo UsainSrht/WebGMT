@@ -3,6 +3,8 @@
  *  GMT is a C program that expects an answer before it goes on, so the worker sleeps on shared memory until the page
  *  has one. Shared memory needs a cross-origin isolated page (public/_headers). */
 
+import { formatError } from '../lib/errors'
+
 export type PageCall = { op: string; args: unknown[] }
 export type BlockingRequest =
   | { type: 'page-call'; id: number; call: PageCall; signal: SharedArrayBuffer }
@@ -69,5 +71,5 @@ export function serveWorker(m: BlockingRequest, handler: (call: PageCall) => Pro
     Atomics.store(state, 0, 1)
     Atomics.notify(state, 0)
   }
-  handler(m.call).then((value) => answer({ value }), (e: Error) => answer({ error: { name: e?.name ?? 'Error', message: e?.message ?? String(e) } }))
+  handler(m.call).then((value) => answer({ value }), (e: unknown) => answer({ error: { name: (e as Error)?.name ?? 'Error', message: formatError(e) } }))
 }
